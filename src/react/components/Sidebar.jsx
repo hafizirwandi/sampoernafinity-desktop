@@ -1,5 +1,6 @@
-import { BoltIcon, Squares2X2Icon, SpeakerWaveIcon, MicrophoneIcon } from '@heroicons/react/24/outline';
+import { BoltIcon, Squares2X2Icon, SpeakerWaveIcon, MicrophoneIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import { canAccessPanel } from '../lib/features.js';
 
 function navSections(t) {
     return [
@@ -23,8 +24,8 @@ function navSections(t) {
                     path: 'M3 17.25 4.5 8.25l4.125 3.938L12 6.75l3.375 5.438 4.125-3.938L21 17.25H3Z',
                 },
                 {
-                    key: 'balance',
-                    title: t('sidebar.navBalance'),
+                    key: 'transactions',
+                    title: t('sidebar.navTransactions'),
                     path: 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 20.25 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 3.75 19.5Z',
                 },
             ],
@@ -67,14 +68,23 @@ function navSections(t) {
                     title: t('sidebar.navConnection'),
                     path: 'M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244',
                 },
+                {
+                    key: 'simulator',
+                    title: t('sidebar.navSimulator'),
+                    icon: BeakerIcon,
+                },
             ],
         },
     ];
 }
 
-export default function Sidebar({ activePanel, onNavigate, collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }) {
+export default function Sidebar({ user, activePanel, onNavigate, collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }) {
     const { t } = useLanguage();
-    const NAV_SECTIONS = navSections(t);
+    // Paid menus only appear once the user's subscription includes them;
+    // a section with nothing left to show is dropped entirely.
+    const NAV_SECTIONS = navSections(t)
+        .map((section) => ({ ...section, items: section.items.filter((item) => canAccessPanel(user, item.key)) }))
+        .filter((section) => section.items.length > 0);
 
     return (
         <>

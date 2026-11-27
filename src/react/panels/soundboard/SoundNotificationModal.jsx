@@ -6,6 +6,7 @@ import KeystrokeCapture from '../../components/KeystrokeCapture.jsx';
 import { VolumeSlider } from '../aksiEvent/BehaviorFields.jsx';
 import { audienceTypes, triggerTypes, triggerLabel } from '../aksiEvent/constants.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 function defaultTriggerConfig(type) {
     switch (type) {
@@ -34,6 +35,7 @@ const DEFAULT_FORM = {
 
 export default function SoundNotificationModal({ sound, onClose, onSaved }) {
     const { t } = useLanguage();
+    const toast = useToast();
     const AUDIENCE_TYPES = audienceTypes(t);
     const TRIGGER_TYPES = triggerTypes(t);
     const isEdit = Boolean(sound);
@@ -82,6 +84,7 @@ export default function SoundNotificationModal({ sound, onClose, onSaved }) {
 
         try {
             const saved = isEdit ? await window.api.soundboard.update(sound.id, payload) : await window.api.soundboard.create(payload);
+            toast.success(isEdit ? t('toast.soundUpdated') : t('toast.soundCreated'));
             onSaved(saved);
         } catch (err) {
             setError(err?.message || t('soundboard.modal.errorSaveGeneric'));

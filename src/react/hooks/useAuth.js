@@ -65,6 +65,21 @@ export function useAuth() {
 
     const clearOauthError = useCallback(() => setOauthError(''), []);
 
+    // Re-reads the session (user + features + subscriptions) from the server,
+    // e.g. after a payment, so newly paid menus appear without re-login.
+    const refresh = useCallback(async () => {
+        const session = await window.api.auth.getSession();
+        if (session) setUser(session);
+        return session;
+    }, []);
+
+    // Merges an entitlements payload ({ features, is_subscribed,
+    // subscriptions }) returned by the payment/packages endpoints.
+    const applyEntitlements = useCallback((entitlements) => {
+        if (!entitlements) return;
+        setUser((prev) => (prev ? { ...prev, ...entitlements } : prev));
+    }, []);
+
     const logout = useCallback(async () => {
         await window.api.auth.logout();
         setUser(null);
@@ -81,5 +96,7 @@ export function useAuth() {
         login,
         loginWithProvider,
         logout,
+        refresh,
+        applyEntitlements,
     };
 }

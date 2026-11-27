@@ -1,6 +1,8 @@
 const eventsStore = require('./eventsStore');
 const actionsStore = require('./actionsStore');
 const actionExecutor = require('./actionExecutor');
+const liveLog = require('./liveLog');
+const entitlements = require('./entitlements');
 const { matchesAudience, matchesTrigger, toRawContext } = require('./triggerMatcher');
 
 // In-memory only — cooldowns don't need to survive an app restart, and
@@ -53,6 +55,9 @@ function resolveActions(event) {
 // liveEvent and not worth reporting on.
 async function processLiveEvent(liveEvent, deps) {
     const { tiktokConnection, overlayServer, overlayStore, getWebContents, toAssetUrl } = deps;
+
+    // Aksi & Event is a paid feature — nothing fires without it.
+    if (!entitlements.has(entitlements.FEATURES.AKSI_EVENT)) return [];
     const events = eventsStore.list().filter((e) => e.enabled);
     const user = liveEvent.user || {};
     const report = [];
@@ -105,7 +110,16 @@ function start(deps) {
     engineDeps = deps;
 
     deps.tiktokConnection.onLiveEvent((liveEvent) => {
-        processLiveEvent(liveEvent, deps).catch((error) => console.error('eventEngine error:', error));
+        processLiveEvent(liveEvent, deps)
+            .then((report) => {
+                // Only log when some Event cared about this live event type —
+                // otherwise every like/join would add a useless empty line.
+                if (report.length) liveLog.log(`aksi-event result for ${liveEvent.type}`, report);
+            })
+            .catch((error) => {
+                console.error('eventEngine error:', error);
+                liveLog.log('aksi-event error', error?.message || String(error));
+            });
     });
 }
 

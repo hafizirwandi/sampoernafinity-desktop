@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ClipboardDocumentIcon, CheckIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
+import { ipcErrorMessage as ipcMessage } from '../../lib/ipc.js';
 
 export default function OverlaySettings() {
     const { t } = useLanguage();
+    const toast = useToast();
     const [settings, setSettings] = useState(null);
     const [newScreenName, setNewScreenName] = useState('');
     const [statusByScreen, setStatusByScreen] = useState({});
@@ -30,25 +33,34 @@ export default function OverlaySettings() {
     async function toggleAudio() {
         const next = await window.api.overlay.updateSettings({ playAudioThroughOverlay: !settings.playAudioThroughOverlay });
         setSettings(next);
+        toast.success(t('toast.overlaySettingsSaved'));
     }
 
     async function toggleFifo() {
         const next = await window.api.overlay.updateSettings({ liveAudioQueueFifo: !settings.liveAudioQueueFifo });
         setSettings(next);
+        toast.success(t('toast.overlaySettingsSaved'));
     }
 
     async function addScreen() {
-        await window.api.overlay.addScreen(newScreenName.trim() || undefined);
-        setNewScreenName('');
-        await refresh();
+        try {
+            await window.api.overlay.addScreen(newScreenName.trim() || undefined);
+            setNewScreenName('');
+            await refresh();
+            toast.success(t('toast.screenAdded'));
+        } catch (error) {
+            toast.error(error?.message || t('toast.saveFailed'));
+        }
     }
 
     async function removeScreen(id) {
         try {
             await window.api.overlay.removeScreen(id);
             await refresh();
+            toast.success(t('toast.screenRemoved'));
         } catch (error) {
             console.error(error);
+            toast.error(ipcMessage(error) || t('toast.saveFailed'));
         }
     }
 

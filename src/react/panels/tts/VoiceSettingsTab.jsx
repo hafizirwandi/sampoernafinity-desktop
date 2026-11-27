@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PlayIcon, StarIcon, ComputerDesktopIcon } from '@heroicons/react/24/outline';
 import ToggleSwitch from '../../components/ToggleSwitch.jsx';
-import Toast from '../../components/Toast.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 import { useSpeechVoices } from '../../hooks/useSpeechVoices.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
@@ -59,7 +59,7 @@ export default function VoiceSettingsTab() {
     const [savingVoice, setSavingVoice] = useState(false);
     const [savingTemplate, setSavingTemplate] = useState(false);
     const [testerText, setTesterText] = useState('Halo semua');
-    const [toastMessage, setToastMessage] = useState(null);
+    const toast = useToast();
 
     useEffect(() => {
         window.api.tts.getSettings().then(setSettings);
@@ -85,7 +85,7 @@ export default function VoiceSettingsTab() {
                 googleLang: settings.googleLang,
             });
             setSettings((prev) => ({ ...prev, ...next }));
-            setToastMessage(t('tts.voiceSettings.savedVoiceToast'));
+            toast.success(t('tts.voiceSettings.savedVoiceToast'));
         } finally {
             setSavingVoice(false);
         }
@@ -96,7 +96,7 @@ export default function VoiceSettingsTab() {
         try {
             const next = await window.api.tts.updateSettings({ template: settings.template });
             setSettings((prev) => ({ ...prev, ...next }));
-            setToastMessage(t('tts.voiceSettings.savedTemplateToast'));
+            toast.success(t('tts.voiceSettings.savedTemplateToast'));
         } finally {
             setSavingTemplate(false);
         }
@@ -108,7 +108,7 @@ export default function VoiceSettingsTab() {
                 await speakGoogle(testerText, settings.googleLang, settings.volume);
             } catch (error) {
                 console.error('Google TTS tester error:', error);
-                setToastMessage(t('tts.voiceSettings.testerErrorToast'));
+                toast.error(t('tts.voiceSettings.testerErrorToast'));
             }
         } else {
             speakSystem(testerText, settings, voices);
@@ -281,8 +281,6 @@ export default function VoiceSettingsTab() {
                     </button>
                 </div>
             </div>
-
-            {toastMessage && <Toast onDismiss={() => setToastMessage(null)}>{toastMessage}</Toast>}
         </div>
     );
 }

@@ -3,6 +3,7 @@ import Modal from '../../components/Modal.jsx';
 import SearchMultiSelect from '../../components/SearchMultiSelect.jsx';
 import { audienceTypes, triggerTypes, triggerLabel } from './constants.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 function defaultTriggerConfig(type) {
     switch (type) {
@@ -32,6 +33,7 @@ const DEFAULT_FORM = {
 
 export default function EventModal({ event, actions, onClose, onSaved }) {
     const { t } = useLanguage();
+    const toast = useToast();
     const AUDIENCE_TYPES = audienceTypes(t);
     const TRIGGER_TYPES = triggerTypes(t);
     const isEdit = Boolean(event);
@@ -80,6 +82,7 @@ export default function EventModal({ event, actions, onClose, onSaved }) {
 
         try {
             const saved = isEdit ? await window.api.events.update(event.id, payload) : await window.api.events.create(payload);
+            toast.success(isEdit ? t('toast.eventUpdated') : t('toast.eventCreated'));
             onSaved(saved);
         } catch (err) {
             setError(err?.message || t('aksiEvent.eventModal.errorSaveGeneric'));

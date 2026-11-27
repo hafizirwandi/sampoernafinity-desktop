@@ -5,6 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const overlayStore = require('./overlayStore');
+const liveLog = require('./liveLog');
 
 const OVERLAY_PAGE_DIR = path.join(__dirname, 'overlay-page');
 const PREFERRED_PORT = 51820;
@@ -15,6 +16,32 @@ let onScreenStatusChange = null;
 
 // screenId -> { queue: [], active: <payload>|null, timeout, sockets: Set<WebSocket> }
 const screens = new Map();
+
+// Widget pages (Goal Overlay, …): widget -> Set<{ socket, previewStyle }>.
+// Unlike Screens there's no queue — they just mirror live state.
+const widgetClients = new Map();
+const widgetConnectHandlers = new Map();
+
+function onWidgetConnect(widget, buildInitialPayload) {
+    widgetConnectHandlers.set(widget, buildInitialPayload);
+}
+
+// buildPayload(client) lets each client get its own view (e.g. a preview
+// of a specific style) of the same state.
+function broadcastWidget(widget, buildPayload) {
+    for (const client of widgetClients.get(widget) || []) {
+        if (client.socket.readyState !== client.socket.OPEN) continue;
+        try {
+            client.socket.send(JSON.stringify(buildPayload(client)));
+        } catch {
+            // One bad client must not stop the others.
+        }
+    }
+}
+
+function widgetClientCount(widget) {
+    return [...(widgetClients.get(widget) || [])].filter((client) => !client.previewStyle).length;
+}
 
 function getScreenState(screenId) {
     if (!screens.has(screenId)) {
@@ -29,6 +56,7 @@ function onScreenStatus(callback) {
 }
 
 function notifyStatus(screenId) {
+    liveLog.log(`overlay screen ${screenId}: ${getScreenState(screenId).sockets.size} client(s) connected`);
     if (!onScreenStatusChange) return;
     onScreenStatusChange({ screenId, connected: getScreenState(screenId).sockets.size > 0 });
 }
@@ -87,6 +115,36 @@ function handleRequest(req, res) {
         return;
     }
 
+    if (url.pathname === '/widget/goal.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'goal.html'));
+        return;
+    }
+
+    if (url.pathname === '/widget/leaderboard.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'leaderboard.html'));
+        return;
+    }
+
+    if (url.pathname === '/widget/chat.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'chat.html'));
+        return;
+    }
+
+    if (url.pathname === '/widget/subathon.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'subathon.html'));
+        return;
+    }
+
+    if (url.pathname === '/widget/giftalert.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'giftalert.html'));
+        return;
+    }
+
+    if (url.pathname === '/widget/voting.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'voting.html'));
+        return;
+    }
+
     if (url.pathname.startsWith('/media/')) {
         const settings = overlayStore.getSettings();
         if (url.searchParams.get('token') !== settings.token) {
@@ -133,6 +191,7 @@ function processQueue(screenId) {
 
     const next = state.queue.shift();
     state.active = next;
+    liveLog.log(`overlay send (screen ${screenId})`, { audio: !!next.audio, media: !!next.media, alert: !!next.alert, waitingInQueue: state.queue.length });
     broadcast(screenId, { type: 'trigger', ...next });
 
     // Fallback in case the overlay page never reports back "done" (e.g. it
@@ -182,8 +241,37 @@ function start() {
         server = http.createServer(handleRequest);
         wss = new WebSocketServer({ server, path: '/ws', verifyClient });
 
+        // ws re-emits the HTTP server's 'error' (e.g. EADDRINUSE/EACCES on
+        // listen) on the WebSocketServer; without a listener that becomes an
+        // uncaught exception in the main process. The real handling (port
+        // fallback) lives on server.on('error') below.
+        wss.on('error', () => {});
+
         wss.on('connection', (socket, req) => {
             const url = new URL(req.url, 'http://localhost');
+            const widget = url.searchParams.get('widget');
+
+            if (widget) {
+                const client = { socket, previewStyle: url.searchParams.get('preview') || null };
+                if (!widgetClients.has(widget)) widgetClients.set(widget, new Set());
+                widgetClients.get(widget).add(client);
+                if (!client.previewStyle) {
+                    liveLog.log(`widget ${widget} client connected`, { userAgent: req.headers['user-agent'] });
+                }
+
+                const build = widgetConnectHandlers.get(widget);
+                if (build) {
+                    try {
+                        socket.send(JSON.stringify(build(client)));
+                    } catch {
+                        // Client went away immediately.
+                    }
+                }
+
+                socket.on('close', () => widgetClients.get(widget)?.delete(client));
+                return;
+            }
+
             const screenId = url.searchParams.get('screen');
 
             if (!screenId) {
@@ -193,6 +281,7 @@ function start() {
 
             const state = getScreenState(screenId);
             state.sockets.add(socket);
+            liveLog.log(`overlay client connected (screen ${screenId})`, { userAgent: req.headers['user-agent'] });
             notifyStatus(screenId);
             processQueue(screenId);
 
@@ -200,6 +289,11 @@ function start() {
                 try {
                     const msg = JSON.parse(raw.toString());
                     if (msg.type === 'done') advanceQueue(screenId, msg.id);
+                    // Playback reports from the overlay page — the only way to
+                    // know whether OBS/the browser actually played the sound
+                    // (autoplay blocks, 404s, codec errors) rather than just
+                    // that the app sent it.
+                    if (msg.type === 'report') liveLog.log(`overlay ${msg.what}`, msg.detail);
                 } catch {
                     // Ignore malformed messages from the overlay page.
                 }
@@ -208,6 +302,16 @@ function start() {
             socket.on('close', () => {
                 state.sockets.delete(socket);
                 notifyStatus(screenId);
+
+                // The page went away (OBS refresh, scene switch, reload)
+                // while something was playing: put that item back at the
+                // front instead of losing it and stalling the queue until
+                // the fallback timeout fires.
+                if (!state.sockets.size && state.active) {
+                    clearTimeout(state.timeout);
+                    state.queue.unshift(state.active);
+                    state.active = null;
+                }
             });
         });
 
@@ -215,20 +319,29 @@ function start() {
         const preferredPort = settings.port || PREFERRED_PORT;
         let fellBack = false;
 
+        // EACCES matters on Windows: Hyper-V/WSL reserve dynamic port ranges
+        // (often re-assigned on every reboot), so a port that worked
+        // yesterday can be refused today. Without falling back here the
+        // server silently never starts while the copied overlay link still
+        // points at the old, dead port.
         server.on('error', (err) => {
-            if (err.code === 'EADDRINUSE' && !fellBack) {
+            if ((err.code === 'EADDRINUSE' || err.code === 'EACCES') && !fellBack) {
                 fellBack = true;
                 server.listen(0, '127.0.0.1');
                 return;
             }
 
+            server = null;
+            wss = null;
             reject(err);
         });
 
-        server.listen(preferredPort, '127.0.0.1', () => {
+        server.on('listening', () => {
             overlayStore.setPort(server.address().port);
             resolve();
         });
+
+        server.listen(preferredPort, '127.0.0.1');
     });
 }
 
@@ -239,4 +352,8 @@ function stop() {
     wss = null;
 }
 
-module.exports = { start, stop, enqueue, isScreenConnected, onScreenStatus, toMediaUrl };
+function isRunning() {
+    return Boolean(server && server.listening);
+}
+
+module.exports = { start, stop, enqueue, isScreenConnected, onScreenStatus, toMediaUrl, isRunning, onWidgetConnect, broadcastWidget, widgetClientCount };

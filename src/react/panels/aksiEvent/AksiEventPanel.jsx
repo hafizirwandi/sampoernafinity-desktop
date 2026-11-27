@@ -9,6 +9,7 @@ import SimulateEventPanel from './SimulateEventPanel.jsx';
 import Toast from '../../components/Toast.jsx';
 import PlaceholderPanel from '../PlaceholderPanel.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast, withToast } from '../../components/ToastProvider.jsx';
 
 function testResultLine(t, result) {
     const label = behaviorLabel(t, result.type) || result.type;
@@ -20,6 +21,7 @@ function testResultLine(t, result) {
 
 export default function AksiEventPanel() {
     const { t } = useLanguage();
+    const toast = useToast();
     const TABS = [
         { key: 'aksi', label: t('aksiEvent.panel.tabAksi') },
         { key: 'event', label: t('aksiEvent.panel.tabEvent') },
@@ -46,12 +48,12 @@ export default function AksiEventPanel() {
     }
 
     async function handleDuplicateAction(id) {
-        await window.api.actions.duplicate(id);
+        await withToast(toast, window.api.actions.duplicate(id), t('toast.actionDuplicated'), t('toast.saveFailed')).catch(() => {});
         await refreshActions();
     }
 
     async function handleRemoveAction(id) {
-        await window.api.actions.remove(id);
+        await withToast(toast, window.api.actions.remove(id), t('toast.actionRemoved'), t('toast.saveFailed')).catch(() => {});
         await refreshActions();
     }
 
@@ -67,17 +69,24 @@ export default function AksiEventPanel() {
     }
 
     async function handleToggleEvent(id) {
-        await window.api.events.toggle(id);
-        setEvents(await window.api.events.list());
+        try {
+            await window.api.events.toggle(id);
+            const next = await window.api.events.list();
+            setEvents(next);
+            const toggled = next.find((e) => e.id === id);
+            toast.success(toggled?.enabled ? t('toast.eventEnabled') : t('toast.eventDisabled'));
+        } catch (error) {
+            toast.error(error?.message || t('toast.saveFailed'));
+        }
     }
 
     async function handleDuplicateEvent(id) {
-        await window.api.events.duplicate(id);
+        await withToast(toast, window.api.events.duplicate(id), t('toast.eventDuplicated'), t('toast.saveFailed')).catch(() => {});
         setEvents(await window.api.events.list());
     }
 
     async function handleRemoveEvent(id) {
-        await window.api.events.remove(id);
+        await withToast(toast, window.api.events.remove(id), t('toast.eventRemoved'), t('toast.saveFailed')).catch(() => {});
         setEvents(await window.api.events.list());
     }
 

@@ -1,0 +1,499 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Goal Overlay</title>
+<style>
+  :root {
+    --red: #e11d48; --red-2: #f43f5e; --red-deep: #9f1239; --ink: #ffffff; --ink-dim: rgba(255,255,255,.72);
+    --slab: #18181b; --slab-2: #27272a; --track: rgba(255,255,255,.12);
+  }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #root { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 12px; }
+  .w { width: min(100%, 760px); position: relative; }
+  .num { font-variant-numeric: tabular-nums; }
+  .fill-t { transition: width .6s cubic-bezier(.2,.8,.2,1); }
+
+  /* 1 · Classic Bar — skewed slab like a sports scoreboard */
+  .s1 .bar { position: relative; height: 56px; background: var(--red-deep); transform: skewX(-14deg); border-radius: 4px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .s1 .bar .in { position: absolute; inset: 8px 10px; background: rgba(0,0,0,.35); border-radius: 2px; overflow: hidden; }
+  .s1 .bar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--red), var(--red-2)); }
+  .s1 .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: skewX(14deg); font-size: 28px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .s1 .label { display: inline-block; margin-top: -2px; margin-left: -6px; padding: 8px 22px 8px 18px; background: var(--slab); transform: skewX(-14deg); border-radius: 0 0 4px 4px; }
+  .s1 .label > span { display: inline-block; transform: skewX(14deg); font-size: 26px; font-weight: 700; }
+
+  /* 2 · Neon Glow */
+  .s2 { text-align: center; }
+  .s2 .t { font-size: 22px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ffe4ec; text-shadow: 0 0 8px var(--red-2), 0 0 18px var(--red); }
+  .s2 .track { margin: 12px auto 8px; height: 10px; border-radius: 999px; background: rgba(244,63,94,.18); box-shadow: inset 0 0 0 1px rgba(244,63,94,.45); overflow: hidden; }
+  .s2 .fill { height: 100%; border-radius: 999px; background: #ffd1dc; box-shadow: 0 0 10px var(--red-2), 0 0 24px var(--red); }
+  .s2 .n { font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 0 10px var(--red-2); }
+
+  /* 3 · Glass Card */
+  .s3 .card { padding: 16px 20px; border-radius: 18px; background: rgba(24,24,27,.55); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .s3 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .s3 .t { font-size: 16px; color: var(--ink-dim); font-weight: 600; }
+  .s3 .p { font-size: 15px; color: var(--red-2); font-weight: 800; }
+  .s3 .n { font-size: 34px; font-weight: 800; margin-top: 2px; }
+  .s3 .n small { font-size: 16px; color: var(--ink-dim); font-weight: 600; }
+  .s3 .track { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .s3 .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--red), var(--red-2)); }
+
+  /* 4 · Heart Fill */
+  .s4 { display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .s4 svg { width: 120px; height: 110px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.4)); }
+  .s4 .lvl { transition: y .6s cubic-bezier(.2,.8,.2,1), height .6s cubic-bezier(.2,.8,.2,1); }
+  .s4 .t { font-size: 18px; color: var(--ink-dim); font-weight: 600; }
+  .s4 .n { font-size: 36px; font-weight: 800; }
+  .s4 .g { font-size: 18px; color: var(--ink-dim); }
+
+  /* 5 · Circle Ring */
+  .s5 { display: flex; align-items: center; gap: 20px; justify-content: center; }
+  .s5 .ring { position: relative; width: 120px; height: 120px; }
+  .s5 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .s5 .arc { transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+  .s5 .ring .p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; }
+  .s5 .t { font-size: 20px; font-weight: 700; }
+  .s5 .n { font-size: 18px; color: var(--ink-dim); margin-top: 4px; }
+
+  /* 6 · Minimal Line */
+  .s6 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .s6 .t { font-size: 20px; font-weight: 600; }
+  .s6 .n { font-size: 20px; font-weight: 700; }
+  .s6 .track { margin-top: 8px; height: 3px; background: rgba(255,255,255,.25); }
+  .s6 .fill { height: 100%; background: #fff; }
+
+  /* 7 · Arcade Pixel */
+  .s7 { font-family: "Courier New", ui-monospace, monospace; padding: 12px 14px; background: #0b0b0f; border: 4px solid #fff; box-shadow: 6px 6px 0 var(--red); image-rendering: pixelated; }
+  .s7 .row { display: flex; justify-content: space-between; font-size: 20px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+  .s7 .row .p { color: #facc15; }
+  .s7 .blocks { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin-top: 10px; }
+  .s7 .blocks i { height: 18px; background: #27272a; }
+  .s7 .blocks i.on { background: var(--red-2); box-shadow: inset 0 -4px 0 var(--red-deep); }
+  .s7 .n { margin-top: 8px; font-size: 16px; color: #a1a1aa; font-weight: 700; }
+
+  /* 8 · Sunset Gradient */
+  .s8 .pill { position: relative; height: 54px; border-radius: 999px; background: rgba(24,24,27,.8); overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .s8 .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #f97316, #f43f5e 60%, #db2777); }
+  .s8 .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-weight: 800; font-size: 20px; text-shadow: 0 1px 4px rgba(0,0,0,.45); }
+
+  /* 9 · Battery */
+  .s9 { display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .s9 .bat { position: relative; width: 220px; height: 84px; border: 5px solid #fff; border-radius: 14px; padding: 6px; box-sizing: border-box; }
+  .s9 .bat::after { content: ""; position: absolute; right: -16px; top: 24px; width: 10px; height: 26px; background: #fff; border-radius: 0 6px 6px 0; }
+  .s9 .cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; height: 100%; }
+  .s9 .cells i { border-radius: 4px; background: rgba(255,255,255,.12); }
+  .s9 .cells i.on { background: linear-gradient(180deg, var(--red-2), var(--red)); }
+  .s9 .t { font-size: 18px; color: var(--ink-dim); font-weight: 600; }
+  .s9 .p { font-size: 40px; font-weight: 800; }
+  .s9 .n { font-size: 16px; color: var(--ink-dim); }
+
+  /* 10 · Ticker Badge */
+  .s10 { display: inline-flex; align-items: center; gap: 14px; padding: 10px 18px 10px 12px; border-radius: 16px; background: var(--slab); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  .s10-wrap { display: flex; justify-content: center; }
+  .s10 .ic { width: 46px; height: 46px; border-radius: 12px; background: var(--red); display: flex; align-items: center; justify-content: center; }
+  .s10 .n { font-size: 30px; font-weight: 800; line-height: 1; }
+  .s10 .n small { font-size: 15px; font-weight: 600; color: var(--ink-dim); }
+  .s10 .t { font-size: 13px; color: var(--ink-dim); font-weight: 600; margin-top: 4px; }
+  .s10 .track { margin-top: 6px; height: 4px; width: 180px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .s10 .fill { height: 100%; background: var(--red-2); }
+
+
+  /* ===== SHARE styles ===== */
+  .pos-t { transition: left .6s cubic-bezier(.2,.8,.2,1); }
+  .vfill-t { transition: height .6s cubic-bezier(.2,.8,.2,1); }
+  .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+
+  /* share-01 Rocket Launch */
+  .sh1 .hd { font-size: 20px; }
+  .sh1 .lane { position: relative; height: 40px; margin-top: 10px; }
+  .sh1 .lane::before { content: ""; position: absolute; left: 0; right: 26px; top: 18px; border-top: 3px dashed rgba(255,255,255,.35); }
+  .sh1 .trail { position: absolute; left: 0; top: 16px; height: 7px; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--red), #fb923c); max-width: calc(100% - 26px); }
+  .sh1 .rocket { position: absolute; top: 0; font-size: 30px; transform: translateX(-60%) rotate(45deg); filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+  .sh1 .flag { position: absolute; right: 0; top: 2px; font-size: 26px; }
+
+  /* share-02 Paper Plane */
+  .sh2 .card { padding: 14px 18px; border-radius: 16px; background: #fafafa; color: #18181b; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  .sh2 .hd { text-shadow: none; font-size: 17px; }
+  .sh2 .hd .num { color: var(--red); }
+  .sh2 .lane { position: relative; height: 34px; margin-top: 6px; }
+  .sh2 .lane::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; border-top: 2px dashed #d4d4d8; }
+  .sh2 .trail { position: absolute; left: 0; top: 15px; height: 4px; background: var(--red); border-radius: 999px; }
+  .sh2 .plane { position: absolute; top: 2px; transform: translateX(-50%); color: var(--red); }
+
+  /* share-03 Split Flap */
+  .sh3 { text-align: center; }
+  .sh3 .t { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  .sh3 .flap { display: inline-flex; gap: 5px; margin-top: 8px; }
+  .sh3 .flap b { position: relative; display: inline-block; min-width: 38px; padding: 6px 0; border-radius: 6px; background: linear-gradient(180deg, #27272a 50%, #1c1c1f 50%); font-size: 40px; font-weight: 800; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+  .sh3 .flap b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(0,0,0,.6); }
+  .sh3 .flap b.sep { min-width: 14px; background: none; box-shadow: none; }
+  .sh3 .flap b.sep::after { display: none; }
+  .sh3 .g { margin-top: 6px; font-size: 15px; color: var(--ink-dim); }
+  .sh3 .track { margin: 8px auto 0; width: 60%; height: 4px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .sh3 .fill { height: 100%; background: var(--red-2); }
+
+  /* share-04 Megaphone Card */
+  .sh4 { display: flex; align-items: stretch; gap: 14px; padding: 14px; border-radius: 18px; background: var(--slab); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  .sh4 .ic { width: 64px; border-radius: 14px; background: var(--red); display: flex; align-items: center; justify-content: center; }
+  .sh4 .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .sh4 .t { font-size: 15px; color: var(--ink-dim); font-weight: 600; }
+  .sh4 .n { font-size: 34px; font-weight: 800; line-height: 1.1; }
+  .sh4 .n small { font-size: 16px; color: var(--ink-dim); font-weight: 600; }
+  .sh4 .col { position: relative; width: 14px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .sh4 .col i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 999px; background: linear-gradient(0deg, var(--red), var(--red-2)); }
+
+  /* share-05 Speed Gauge */
+  .sh5 { text-align: center; }
+  .sh5 svg { width: 220px; height: 124px; overflow: visible; }
+  .sh5 .gauge { transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+  .sh5 .p { margin-top: -54px; font-size: 34px; font-weight: 800; }
+  .sh5 .t { font-size: 16px; color: var(--ink-dim); font-weight: 600; margin-top: 2px; }
+  .sh5 .n { font-size: 15px; color: var(--ink-dim); }
+
+  /* share-06 Tick Ruler */
+  .sh6 .hd { font-size: 19px; }
+  .sh6 .ruler { position: relative; height: 26px; margin-top: 8px; border-radius: 8px; background: rgba(24,24,27,.85); overflow: hidden; border: 1px solid rgba(255,255,255,.12); }
+  .sh6 .ruler .fill { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(-45deg, var(--red), var(--red) 10px, var(--red-2) 10px, var(--red-2) 20px); }
+  .sh6 .ticks { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, 1fr); }
+  .sh6 .ticks i { border-right: 1px solid rgba(255,255,255,.28); }
+  .sh6 .ticks i:last-child { border-right: 0; }
+  .sh6 .scale { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--ink-dim); }
+
+  /* share-07 Liquid Wave */
+  .sh7 { display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .sh7 .tank { position: relative; width: 110px; height: 110px; border-radius: 22px; border: 4px solid #fff; overflow: hidden; background: rgba(255,255,255,.08); }
+  .sh7 .liquid { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, var(--red-2), var(--red-deep)); }
+  .sh7 .liquid::before { content: ""; position: absolute; left: -50%; top: -10px; width: 200%; height: 20px; background: radial-gradient(circle at 10px -2px, transparent 11px, var(--red-2) 12px) 0 0 / 24px 20px repeat-x; animation: wave 2.4s linear infinite; }
+  @keyframes wave { to { transform: translateX(24px); } }
+  .sh7 .p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .sh7 .t { font-size: 18px; color: var(--ink-dim); font-weight: 600; }
+  .sh7 .n { font-size: 30px; font-weight: 800; }
+
+  /* share-08 Corner Ribbon */
+  .sh8 .rib { display: inline-flex; align-items: center; gap: 14px; padding: 10px 34px 10px 18px; background: var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 50%, 100% 100%, 0 100%); box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+  .sh8 .rib .t { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .sh8 .rib .n { font-size: 20px; font-weight: 700; padding-left: 14px; border-left: 2px solid rgba(255,255,255,.45); }
+  .sh8 .track { margin-top: 6px; height: 5px; width: 100%; background: rgba(255,255,255,.18); border-radius: 999px; overflow: hidden; }
+  .sh8 .fill { height: 100%; background: #fff; }
+
+  /* share-09 Dot Trail */
+  .sh9 { text-align: center; }
+  .sh9 .dots { display: inline-flex; gap: 10px; }
+  .sh9 .dots i { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.3); transition: background .3s, transform .3s; }
+  .sh9 .dots i.on { background: var(--red-2); border-color: #fff; transform: scale(1.1); box-shadow: 0 0 10px var(--red); }
+  .sh9 .t { margin-top: 10px; font-size: 18px; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+  .sh9 .n { font-size: 15px; color: var(--ink-dim); }
+
+  /* share-10 Bold Outline */
+  .sh10 { text-align: center; }
+  .sh10 .p { font-size: 84px; font-weight: 900; line-height: 1; color: transparent; -webkit-text-stroke: 3px #fff; text-shadow: 4px 4px 0 var(--red); }
+  .sh10 .t { font-size: 18px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin-top: 4px; }
+  .sh10 .track { margin: 8px auto 0; width: 70%; height: 8px; border: 2px solid #fff; border-radius: 999px; overflow: hidden; }
+  .sh10 .fill { height: 100%; background: var(--red); }
+  .sh10 .n { margin-top: 4px; font-size: 14px; color: var(--ink-dim); }
+
+  /* ===== FOLLOW styles ===== */
+  /* follow-01 Avatar Row */
+  .fo1 .hd { font-size: 19px; }
+  .fo1 .row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 10px; }
+  .fo1 .row i { aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.12) center/60% no-repeat; border: 2px solid rgba(255,255,255,.25); transition: background-color .3s, border-color .3s; }
+  .fo1 .row i.on { background-color: var(--red); border-color: #fff; }
+
+  /* follow-02 Shield Badge */
+  .fo2 { display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .fo2 svg { width: 104px; height: 120px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+  .fo2 .lvl { transition: y .6s cubic-bezier(.2,.8,.2,1), height .6s cubic-bezier(.2,.8,.2,1); }
+  .fo2 .t { font-size: 18px; color: var(--ink-dim); font-weight: 600; }
+  .fo2 .n { font-size: 34px; font-weight: 800; }
+  .fo2 .g { font-size: 16px; color: var(--ink-dim); }
+
+  /* follow-03 Thermometer */
+  .fo3 .hd { font-size: 19px; }
+  .fo3 .th { display: flex; align-items: center; margin-top: 10px; }
+  .fo3 .bulb { width: 46px; height: 46px; border-radius: 50%; background: var(--red); border: 4px solid #fff; flex-shrink: 0; z-index: 1; }
+  .fo3 .tube { flex: 1; height: 22px; margin-left: -8px; border: 4px solid #fff; border-left: 0; border-radius: 0 999px 999px 0; background: rgba(255,255,255,.1); overflow: hidden; }
+  .fo3 .tube .fill { height: 100%; background: var(--red); }
+
+  /* follow-04 Stair Steps */
+  .fo4 { display: flex; align-items: flex-end; gap: 18px; justify-content: center; }
+  .fo4 .steps { display: flex; align-items: flex-end; gap: 6px; height: 100px; }
+  .fo4 .steps i { width: 28px; border-radius: 6px 6px 2px 2px; background: rgba(255,255,255,.14); transition: background .3s; }
+  .fo4 .steps i:nth-child(1) { height: 20%; } .fo4 .steps i:nth-child(2) { height: 40%; } .fo4 .steps i:nth-child(3) { height: 60%; } .fo4 .steps i:nth-child(4) { height: 80%; } .fo4 .steps i:nth-child(5) { height: 100%; }
+  .fo4 .steps i.on { background: linear-gradient(180deg, var(--red-2), var(--red)); }
+  .fo4 .t { font-size: 17px; color: var(--ink-dim); font-weight: 600; }
+  .fo4 .n { font-size: 32px; font-weight: 800; }
+
+  /* follow-05 Pulse Card */
+  .fo5 { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 18px; background: rgba(24,24,27,.8); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  .fo5 .ic { position: relative; width: 54px; height: 54px; border-radius: 50%; background: var(--red); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .fo5 .ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--red-2); animation: pulse 1.8s ease-out infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+  .fo5 .mid { flex: 1; }
+  .fo5 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .fo5 .t { font-size: 15px; color: var(--ink-dim); font-weight: 600; }
+  .fo5 .n { font-size: 26px; font-weight: 800; }
+  .fo5 .track { margin-top: 8px; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .fo5 .fill { height: 100%; background: linear-gradient(90deg, var(--red), var(--red-2)); }
+
+  /* follow-06 Tower */
+  .fo6 { display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .fo6 .tower { position: relative; width: 54px; height: 170px; border-radius: 12px; background: rgba(255,255,255,.1); border: 3px solid #fff; overflow: hidden; }
+  .fo6 .tower i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--red-deep), var(--red-2)); }
+  .fo6 .tower::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 16px, rgba(0,0,0,.25) 16px 18px); }
+  .fo6 .p { font-size: 40px; font-weight: 800; }
+  .fo6 .t { font-size: 17px; color: var(--ink-dim); font-weight: 600; }
+  .fo6 .n { font-size: 16px; color: var(--ink-dim); }
+
+  /* follow-07 Retro TV */
+  .fo7 { position: relative; padding: 16px 20px; border-radius: 22px; background: #120a0c; border: 6px solid #3f3f46; box-shadow: inset 0 0 40px rgba(225,29,72,.35), 0 10px 26px rgba(0,0,0,.45); font-family: "Courier New", ui-monospace, monospace; overflow: hidden; }
+  .fo7::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 4px); pointer-events: none; }
+  .fo7 .t { font-size: 16px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: #fda4af; text-shadow: 0 0 8px var(--red); }
+  .fo7 .n { font-size: 36px; font-weight: 900; color: #fff1f2; text-shadow: 0 0 10px var(--red-2); margin-top: 4px; }
+  .fo7 .bar { margin-top: 8px; font-size: 18px; letter-spacing: 1px; color: var(--red-2); text-shadow: 0 0 6px var(--red); white-space: nowrap; overflow: hidden; }
+
+  /* follow-08 Ticket Stub */
+  .fo8 { display: flex; filter: drop-shadow(0 8px 18px rgba(0,0,0,.4)); }
+  .fo8 .main, .fo8 .stub { background: #fff7ed; color: #18181b; padding: 14px 18px; }
+  .fo8 .main { flex: 1; border-radius: 14px 0 0 14px; -webkit-mask: radial-gradient(circle at 100% 0, transparent 10px, #000 11px) top/100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 10px, #000 11px) bottom/100% 51% no-repeat; }
+  .fo8 .stub { border-radius: 0 14px 14px 0; border-left: 3px dashed #fdba74; text-align: center; min-width: 120px; -webkit-mask: radial-gradient(circle at 0 0, transparent 10px, #000 11px) top/100% 51% no-repeat, radial-gradient(circle at 0 100%, transparent 10px, #000 11px) bottom/100% 51% no-repeat; }
+  .fo8 .t { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+  .fo8 .track { margin-top: 10px; height: 8px; border-radius: 999px; background: #fed7aa; overflow: hidden; }
+  .fo8 .fill { height: 100%; background: var(--red); }
+  .fo8 .n { font-size: 30px; font-weight: 900; line-height: 1; }
+  .fo8 .g { font-size: 13px; color: #78716c; margin-top: 2px; }
+
+  /* follow-09 Star Rating */
+  .fo9 { text-align: center; }
+  .fo9 .stars { display: inline-flex; gap: 6px; }
+  .fo9 .star { position: relative; width: 46px; height: 46px; }
+  .fo9 .star svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fo9 .star .sf { position: absolute; inset: 0 auto 0 0; overflow: hidden; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .fo9 .star .sf svg { width: 46px; height: 46px; }
+  .fo9 .t { margin-top: 8px; font-size: 18px; font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+  .fo9 .n { font-size: 15px; color: var(--ink-dim); }
+
+  /* follow-10 Countdown */
+  .fo10 { text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .fo10 .k { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+  .fo10 .r { font-size: 64px; font-weight: 900; line-height: 1.05; }
+  .fo10 .r small { font-size: 22px; font-weight: 700; color: var(--red-2); }
+  .fo10 .track { margin: 6px auto 0; width: 60%; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .fo10 .fill { height: 100%; background: var(--red-2); }
+  .fo10 .done { font-size: 40px; font-weight: 900; color: var(--red-2); }
+
+  /* Goal reached celebration */
+  .w.reached { animation: pop .9s ease; }
+  @keyframes pop { 0% { transform: scale(1); } 30% { transform: scale(1.06); } 60% { transform: scale(.98); } 100% { transform: scale(1); } }
+  .burst { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; animation: fly 1.4s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(540deg); opacity: 0; } }
+
+  /* Unpaid Pro style on the real overlay link */
+  .locked { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: rgba(24,24,27,.85); border: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 600; color: var(--ink-dim); }
+
+  /* Locked-style preview watermark */
+  #wm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+  #wm span { transform: rotate(-12deg); font-size: 40px; font-weight: 900; letter-spacing: .15em; color: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.55); padding: 6px 18px; border-radius: 10px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="wm"><span>PREVIEW · PRO</span></div>
+<script>
+(function () {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const widget = params.get('widget') || 'goal-like';
+    const preview = params.get('preview');
+    const root = document.getElementById('root');
+    const wm = document.getElementById('wm');
+
+    let builtStyle = null;
+    let state = null;
+    let ws = null;
+
+    const HEART = 'M50 88 C20 66 4 50 4 30 C4 15 16 4 30 4 C39 4 46 9 50 16 C54 9 61 4 70 4 C84 4 96 15 96 30 C96 50 80 66 50 88 Z';
+    const PLANE = '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M2 11.5 21.5 3 15 21l-3.5-7.5L2 11.5Z"/></svg>';
+    const MEGAPHONE = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 10v4h3l7 5V5L6 10H3Z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg>';
+    const USER_PLUS = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg>';
+    const USER_URI = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><circle cx="12" cy="8" r="4.5"/><path d="M3 22c0-5 4-8 9-8s9 3 9 8Z"/></svg>');
+    const SHIELD = 'M50 4 L94 18 V54 C94 82 74 102 50 112 C26 102 6 82 6 54 V18 Z';
+    const STAR = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z';
+    const DEFAULT_STYLE = { 'goal-like': 'like-01', 'goal-share': 'share-01', 'goal-follow': 'follow-01' };
+    const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    // Each style: build(state) returns markup with data-* hooks; update()
+    // below only touches those hooks so transitions animate smoothly.
+    const STYLES = {
+        'like-01': () => `<div class="w s1"><div class="bar"><div class="in"><div class="fill fill-t" data-fill></div></div><div class="pct num" data-pct></div></div>
+            <div class="label"><span><span data-title></span> - <span class="num" data-cur></span> / <span class="num" data-goal></span> <span data-unit></span></span></div></div>`,
+        'like-02': () => `<div class="w s2"><div class="t" data-title></div><div class="track"><div class="fill fill-t" data-fill></div></div>
+            <div class="n num"><span data-cur></span> / <span data-goal></span></div></div>`,
+        'like-03': () => `<div class="w s3"><div class="card"><div class="row"><span class="t" data-title></span><span class="p num" data-pct></span></div>
+            <div class="n num"><span data-cur></span> <small>/ <span data-goal></span> <span data-unit></span></small></div><div class="track"><div class="fill fill-t" data-fill></div></div></div></div>`,
+        'like-04': () => `<div class="w s4"><svg viewBox="0 0 100 92"><defs><clipPath id="hc"><path d="${HEART}"/></clipPath></defs>
+            <path d="${HEART}" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width="3"/>
+            <rect class="lvl" data-heart clip-path="url(#hc)" x="0" y="92" width="100" height="0" fill="var(--red-2)"/>
+            <path d="${HEART}" fill="none" stroke="#fff" stroke-width="3"/></svg>
+            <div><div class="t" data-title></div><div class="n num" data-cur></div><div class="g num">dari <span data-goal></span> <span data-unit></span></div></div></div>`,
+        'like-05': () => `<div class="w s5"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="12"/>
+            <circle class="arc" data-arc cx="60" cy="60" r="50" fill="none" stroke="var(--red-2)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/></svg>
+            <div class="p num" data-pct></div></div><div><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div></div>`,
+        'like-06': () => `<div class="w s6"><div class="row"><span class="t" data-title></span><span class="n num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="track"><div class="fill fill-t" data-fill></div></div></div>`,
+        'like-07': () => `<div class="w s7"><div class="row"><span data-title></span><span class="p num" data-pct></span></div>
+            <div class="blocks" data-blocks>${'<i></i>'.repeat(20)}</div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div>`,
+        'like-08': () => `<div class="w s8"><div class="pill"><div class="fill fill-t" data-fill></div>
+            <div class="txt"><span data-title></span><span class="num"><span data-cur></span> / <span data-goal></span></span></div></div></div>`,
+        'like-09': () => `<div class="w s9"><div class="bat"><div class="cells" data-cells>${'<i></i>'.repeat(5)}</div></div>
+            <div><div class="t" data-title></div><div class="p num" data-pct></div><div class="n num"><span data-cur></span> / <span data-goal></span></div></div></div>`,
+        'like-10': () => `<div class="w s10-wrap"><div class="s10"><div class="ic"><svg width="26" height="26" viewBox="0 0 100 92"><path d="${HEART}" fill="#fff"/></svg></div>
+            <div><div class="n num"><span data-cur></span> <small>/ <span data-goal></span></small></div><div class="t" data-title></div>
+            <div class="track"><div class="fill fill-t" data-fill></div></div></div></div></div>`,
+
+        // ----- Shares -----
+        'share-01': () => `<div class="w sh1"><div class="hd"><span data-title></span><span class="num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="lane"><div class="trail fill-t" data-fill></div><div class="rocket pos-t" data-pos>🚀</div><div class="flag">🏁</div></div></div>`,
+        'share-02': () => `<div class="w sh2"><div class="card"><div class="hd"><span data-title></span><span class="num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="lane"><div class="trail fill-t" data-fill></div><div class="plane pos-t" data-pos>${PLANE}</div></div></div></div>`,
+        'share-03': () => `<div class="w sh3"><div class="t" data-title></div><div class="flap num" data-flap></div>
+            <div class="g num">dari <span data-goal></span> <span data-unit></span></div><div class="track"><div class="fill fill-t" data-fill></div></div></div>`,
+        'share-04': () => `<div class="w sh4"><div class="ic">${MEGAPHONE}</div><div class="mid"><div class="t" data-title></div>
+            <div class="n num"><span data-cur></span> <small>/ <span data-goal></span> <span data-unit></span></small></div></div><div class="col"><i class="vfill-t" data-vfill></i></div></div>`,
+        'share-05': () => `<div class="w sh5"><svg viewBox="0 0 220 124"><path d="M20 112 A90 90 0 0 1 200 112" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="18" stroke-linecap="round"/>
+            <path class="gauge" data-gauge d="M20 112 A90 90 0 0 1 200 112" fill="none" stroke="var(--red-2)" stroke-width="18" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="282.74"/></svg>
+            <div class="p num" data-pct></div><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div>`,
+        'share-06': () => `<div class="w sh6"><div class="hd"><span data-title></span><span class="num" data-pct></span></div>
+            <div class="ruler"><div class="fill fill-t" data-fill></div><div class="ticks">${'<i></i>'.repeat(10)}</div></div>
+            <div class="scale num"><span data-cur></span><span><span data-goal></span> <span data-unit></span></span></div></div>`,
+        'share-07': () => `<div class="w sh7"><div class="tank"><div class="liquid vfill-t" data-vfill></div><div class="p num" data-pct></div></div>
+            <div><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span></div></div></div>`,
+        'share-08': () => `<div class="w sh8"><div class="rib"><span class="t" data-title></span><span class="n num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="track"><div class="fill fill-t" data-fill></div></div></div>`,
+        'share-09': () => `<div class="w sh9"><div class="dots" data-steps>${'<i></i>'.repeat(10)}</div><div class="t" data-title></div>
+            <div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div>`,
+        'share-10': () => `<div class="w sh10"><div class="p num" data-pct></div><div class="t" data-title></div>
+            <div class="track"><div class="fill fill-t" data-fill></div></div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div>`,
+
+        // ----- Follows -----
+        'follow-01': () => `<div class="w fo1"><div class="hd"><span data-title></span><span class="num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="row" data-steps>${`<i style="background-image:url('${USER_URI}')"></i>`.repeat(10)}</div></div>`,
+        'follow-02': () => `<div class="w fo2"><svg viewBox="0 0 100 116"><defs><clipPath id="sc"><path d="${SHIELD}"/></clipPath></defs>
+            <path d="${SHIELD}" fill="rgba(255,255,255,.12)"/><rect class="lvl" data-shield clip-path="url(#sc)" x="0" y="116" width="100" height="0" fill="var(--red)"/>
+            <path d="${SHIELD}" fill="none" stroke="#fff" stroke-width="4"/><text x="50" y="66" text-anchor="middle" fill="#fff" font-size="24" font-weight="800" data-pct></text></svg>
+            <div><div class="t" data-title></div><div class="n num" data-cur></div><div class="g num">dari <span data-goal></span> <span data-unit></span></div></div></div>`,
+        'follow-03': () => `<div class="w fo3"><div class="hd"><span data-title></span><span class="num"><span data-cur></span> / <span data-goal></span></span></div>
+            <div class="th"><div class="bulb"></div><div class="tube"><div class="fill fill-t" data-fill></div></div></div></div>`,
+        'follow-04': () => `<div class="w fo4"><div class="steps" data-steps>${'<i></i>'.repeat(5)}</div>
+            <div><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span></div></div></div>`,
+        'follow-05': () => `<div class="w fo5"><div class="ic">${USER_PLUS}</div><div class="mid"><div class="row"><span class="t" data-title></span><span class="n num"><span data-cur></span><small style="font-size:14px;color:var(--ink-dim)"> / <span data-goal></span></small></span></div>
+            <div class="track"><div class="fill fill-t" data-fill></div></div></div></div>`,
+        'follow-06': () => `<div class="w fo6"><div class="tower"><i class="vfill-t" data-vfill></i></div>
+            <div><div class="p num" data-pct></div><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div></div>`,
+        'follow-07': () => `<div class="w fo7"><div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span></div><div class="bar" data-textbar></div></div>`,
+        'follow-08': () => `<div class="w fo8"><div class="main"><div class="t" data-title></div><div class="track"><div class="fill fill-t" data-fill></div></div></div>
+            <div class="stub"><div class="n num" data-cur></div><div class="g num">/ <span data-goal></span></div></div></div>`,
+        'follow-09': () => `<div class="w fo9"><div class="stars" data-stars>${`<div class="star"><svg viewBox="0 0 24 24"><path d="${STAR}" fill="rgba(255,255,255,.15)" stroke="#fff" stroke-width="1.2"/></svg><div class="sf"><svg viewBox="0 0 24 24"><path d="${STAR}" fill="var(--red-2)" stroke="#fff" stroke-width="1.2"/></svg></div></div>`.repeat(5)}</div>
+            <div class="t" data-title></div><div class="n num"><span data-cur></span> / <span data-goal></span> <span data-unit></span></div></div>`,
+        'follow-10': () => `<div class="w fo10"><div class="k" data-title></div><div data-countdown></div><div class="track"><div class="fill fill-t" data-fill></div></div></div>`,
+    };
+
+    function setAll(sel, value, asHtml) {
+        root.querySelectorAll(sel).forEach((el) => { el[asHtml ? 'innerHTML' : 'textContent'] = value; });
+    }
+
+    function update() {
+        if (!state) return;
+        if (state.locked) {
+            root.innerHTML = '<div class="locked"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Style Pro terkunci — langganan di aplikasi Sampoernafinity</div>';
+            builtStyle = null;
+            wm.style.display = 'none';
+            return;
+        }
+        const style = STYLES[state.style] ? state.style : (DEFAULT_STYLE[widget] || 'like-01');
+        if (builtStyle !== style) {
+            root.innerHTML = STYLES[style]();
+            builtStyle = style;
+        }
+
+        const ratio = state.goal > 0 ? Math.min(1, state.current / state.goal) : 0;
+        const pct = Math.floor(ratio * 100);
+
+        setAll('[data-title]', state.title || '');
+        setAll('[data-unit]', state.unit || '');
+        setAll('[data-cur]', fmt(state.current));
+        setAll('[data-goal]', fmt(state.goal));
+        setAll('[data-pct]', pct + '%');
+        root.querySelectorAll('[data-fill]').forEach((el) => { el.style.width = (ratio * 100).toFixed(2) + '%'; });
+        root.querySelectorAll('[data-arc]').forEach((el) => { el.style.strokeDashoffset = (314.16 * (1 - ratio)).toFixed(2); });
+        root.querySelectorAll('[data-heart]').forEach((el) => { const h = 92 * ratio; el.setAttribute('y', (92 - h).toFixed(2)); el.setAttribute('height', h.toFixed(2)); });
+        root.querySelectorAll('[data-blocks] i').forEach((el, i) => el.classList.toggle('on', i < Math.round(ratio * 20)));
+        root.querySelectorAll('[data-cells] i').forEach((el, i) => el.classList.toggle('on', i < Math.round(ratio * 5)));
+
+        root.querySelectorAll('[data-pos]').forEach((el) => { el.style.left = (ratio * 100).toFixed(2) + '%'; });
+        root.querySelectorAll('[data-vfill]').forEach((el) => { el.style.height = (ratio * 100).toFixed(2) + '%'; });
+        root.querySelectorAll('[data-gauge]').forEach((el) => { el.style.strokeDashoffset = (282.74 * (1 - ratio)).toFixed(2); });
+        root.querySelectorAll('[data-steps]').forEach((box) => {
+            const items = [...box.children];
+            items.forEach((el, i) => el.classList.toggle('on', i < Math.round(ratio * items.length)));
+        });
+        root.querySelectorAll('[data-shield]').forEach((el) => { const h = 116 * ratio; el.setAttribute('y', (116 - h).toFixed(2)); el.setAttribute('height', h.toFixed(2)); });
+        root.querySelectorAll('[data-stars] .sf').forEach((el, i) => { el.style.width = (Math.max(0, Math.min(1, ratio * 5 - i)) * 100).toFixed(1) + '%'; });
+        root.querySelectorAll('[data-flap]').forEach((el) => {
+            el.innerHTML = fmt(state.current).split('').map((c) => (/\d/.test(c) ? `<b>${c}</b>` : `<b class="sep">${esc(c)}</b>`)).join('');
+        });
+        root.querySelectorAll('[data-textbar]').forEach((el) => { const on = Math.round(ratio * 20); el.textContent = '▮'.repeat(on) + '▯'.repeat(20 - on) + ' ' + pct + '%'; });
+        root.querySelectorAll('[data-countdown]').forEach((el) => {
+            const left = Math.max(0, (state.goal || 0) - (state.current || 0));
+            el.innerHTML = left > 0 ? `<div class="r num">${fmt(left)} <small>lagi</small></div>` : '<div class="done">TARGET TERCAPAI!</div>';
+        });
+
+        wm.style.display = state.watermark ? 'flex' : 'none';
+    }
+
+    function celebrate() {
+        const box = root.querySelector('.w');
+        if (!box) return;
+        box.classList.remove('reached');
+        void box.offsetWidth;
+        box.classList.add('reached');
+        const colors = ['#f43f5e', '#ffffff', '#facc15', '#fb7185', '#e11d48'];
+        for (let i = 0; i < 28; i++) {
+            const p = document.createElement('span');
+            p.className = 'burst';
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 80 + Math.random() * 160;
+            p.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+            p.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+            p.style.background = colors[i % colors.length];
+            box.appendChild(p);
+            setTimeout(() => p.remove(), 1500);
+        }
+    }
+
+    function connect() {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const query = new URLSearchParams({ widget, token: token || '' });
+        if (preview) query.set('preview', preview);
+        ws = new WebSocket(`${proto}://${location.host}/ws?${query}`);
+
+        ws.addEventListener('message', (event) => {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'state') { state = msg; update(); }
+                if (msg.type === 'reached') celebrate();
+            } catch {
+                // Ignore malformed messages.
+            }
+        });
+        ws.addEventListener('close', () => setTimeout(connect, 3000));
+        ws.addEventListener('error', () => ws.close());
+    }
+
+    connect();
+})();
+</script>
+</body>
+</html>

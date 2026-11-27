@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 export default function MinecraftSettings() {
     const { t } = useLanguage();
+    const toast = useToast();
     const [baseUrl, setBaseUrl] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [hasApiKey, setHasApiKey] = useState(false);
@@ -31,9 +33,11 @@ export default function MinecraftSettings() {
             setApiKey('');
             setMessage(t('aksiEvent.minecraftSettings.savedMessage'));
             setMessageIsError(false);
+            toast.success(t('toast.minecraftSaved'));
         } catch (error) {
             setMessage(error?.message || t('aksiEvent.minecraftSettings.saveErrorGeneric'));
             setMessageIsError(true);
+            toast.error(error?.message || t('aksiEvent.minecraftSettings.saveErrorGeneric'));
         } finally {
             setSaving(false);
         }

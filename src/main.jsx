@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './react/App.jsx';
 import { LanguageProvider } from './react/i18n/LanguageContext.jsx';
+import { ToastProvider } from './react/components/ToastProvider.jsx';
 
 const rootEl = document.getElementById('root');
 
@@ -16,7 +17,9 @@ if (!window.api?.auth) {
 createRoot(rootEl).render(
     <StrictMode>
         <LanguageProvider>
-            <App />
+            <ToastProvider>
+                <App />
+            </ToastProvider>
         </LanguageProvider>
     </StrictMode>,
 );

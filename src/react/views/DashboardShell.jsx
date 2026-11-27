@@ -15,19 +15,24 @@ import AksiEventPanel from '../panels/aksiEvent/AksiEventPanel.jsx';
 import OverlayWidgetsPanel from '../panels/overlayWidgets/OverlayWidgetsPanel.jsx';
 import SoundboardPanel from '../panels/soundboard/SoundboardPanel.jsx';
 import TtsPanel from '../panels/tts/TtsPanel.jsx';
+import PackagesPanel from '../panels/PackagesPanel.jsx';
+import TransactionsPanel from '../panels/TransactionsPanel.jsx';
+import SimulatorPanel from '../panels/SimulatorPanel.jsx';
+import { canAccessPanel } from '../lib/features.js';
 
 function panelTitles(t) {
     return {
         dashboard: t('sidebar.navDashboard'),
         analytics: t('analytics.title'),
         packages: t('sidebar.navPackages'),
-        balance: t('sidebar.navBalance'),
+        transactions: t('sidebar.navTransactions'),
         gifts: t('sidebar.navGifts'),
         'aksi-event': t('aksiEvent.panel.title'),
         overlay: t('overlayWidgets.title'),
         soundboard: t('soundboard.panel.title'),
         tts: t('tts.panel.title'),
         connection: t('sidebar.navConnection'),
+        simulator: t('simulator.title'),
     };
 }
 
@@ -45,21 +50,29 @@ export default function DashboardShell({ auth, theme }) {
         sidebar.closeMobile();
     }
 
+    // A locked panel (not subscribed, or the subscription just expired)
+    // falls back to the Paket page instead of rendering the feature.
+    const visiblePanel = canAccessPanel(auth.user, activePanel) ? activePanel : 'packages';
+
     let panelContent;
-    if (activePanel === 'dashboard') panelContent = <DashboardPanel auth={auth} />;
-    else if (activePanel === 'analytics') panelContent = <AnalyticsPanel />;
-    else if (activePanel === 'gifts') panelContent = <GiftsPanel />;
-    else if (activePanel === 'aksi-event') panelContent = <AksiEventPanel />;
-    else if (activePanel === 'overlay') panelContent = <OverlayWidgetsPanel />;
-    else if (activePanel === 'soundboard') panelContent = <SoundboardPanel />;
-    else if (activePanel === 'tts') panelContent = <TtsPanel />;
-    else if (activePanel === 'connection') panelContent = <ConnectionPanel />;
+    if (visiblePanel === 'packages') panelContent = <PackagesPanel auth={auth} />;
+    else if (visiblePanel === 'transactions') panelContent = <TransactionsPanel onNavigate={handleNavigate} />;
+    else if (visiblePanel === 'dashboard') panelContent = <DashboardPanel auth={auth} />;
+    else if (visiblePanel === 'analytics') panelContent = <AnalyticsPanel />;
+    else if (visiblePanel === 'gifts') panelContent = <GiftsPanel />;
+    else if (visiblePanel === 'aksi-event') panelContent = <AksiEventPanel />;
+    else if (visiblePanel === 'overlay') panelContent = <OverlayWidgetsPanel user={auth.user} onNavigate={handleNavigate} />;
+    else if (visiblePanel === 'soundboard') panelContent = <SoundboardPanel />;
+    else if (visiblePanel === 'tts') panelContent = <TtsPanel />;
+    else if (visiblePanel === 'connection') panelContent = <ConnectionPanel />;
+    else if (visiblePanel === 'simulator') panelContent = <SimulatorPanel />;
     else panelContent = <PlaceholderPanel />;
 
     return (
         <section className="min-h-screen lg:flex">
             <Sidebar
-                activePanel={activePanel}
+                user={auth.user}
+                activePanel={visiblePanel}
                 onNavigate={handleNavigate}
                 collapsed={sidebar.collapsed}
                 onToggleCollapsed={sidebar.toggleCollapsed}
@@ -68,7 +81,7 @@ export default function DashboardShell({ auth, theme }) {
             />
 
             <div className="flex min-h-screen flex-1 flex-col lg:min-w-0">
-                <Topbar heading={PANEL_TITLES[activePanel] || ''} onOpenSidebar={sidebar.openMobile} theme={theme} auth={auth} />
+                <Topbar heading={PANEL_TITLES[visiblePanel] || ''} onOpenSidebar={sidebar.openMobile} theme={theme} auth={auth} />
 
                 <main className="flex-1 px-4 py-6 sm:px-6">{panelContent}</main>
             </div>

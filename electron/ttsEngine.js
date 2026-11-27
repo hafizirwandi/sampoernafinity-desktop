@@ -5,6 +5,7 @@
 // only "which installed voice object to actually use" to the renderer,
 // which is the only place that can enumerate them).
 const ttsStore = require('./ttsStore');
+const entitlements = require('./entitlements');
 const googleTts = require('./googleTts');
 
 function matchesRole(role, user, settings, getGifterRank) {
@@ -83,6 +84,7 @@ function start(deps) {
 
     deps.tiktokConnection.onLiveEvent(async (liveEvent) => {
         if (liveEvent.type !== 'chat') return;
+        if (!entitlements.has(entitlements.FEATURES.TTS)) return;
 
         const settings = ttsStore.getSettings();
         if (!settings.enabled) return;

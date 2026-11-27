@@ -3,9 +3,11 @@ import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import ToggleSwitch from '../../components/ToggleSwitch.jsx';
 import { useSpeechVoices } from '../../hooks/useSpeechVoices.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 export default function SpecialUsersTab() {
     const { t } = useLanguage();
+    const toast = useToast();
     const voices = useSpeechVoices();
     const [users, setUsers] = useState([]);
 
@@ -20,16 +22,19 @@ export default function SpecialUsersTab() {
     async function saveField(id, fields) {
         const updated = await window.api.tts.updateUser(id, fields);
         setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+        toast.success(t('toast.ttsUserSaved'));
     }
 
     async function addUser() {
         const created = await window.api.tts.addUser({ username: '' });
         setUsers((prev) => [...prev, created]);
+        toast.success(t('toast.ttsUserAdded'));
     }
 
     async function removeUser(id) {
         await window.api.tts.removeUser(id);
         setUsers((prev) => prev.filter((u) => u.id !== id));
+        toast.success(t('toast.ttsUserRemoved'));
     }
 
     return (

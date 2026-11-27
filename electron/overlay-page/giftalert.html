@@ -1,0 +1,219 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Gift Animation</title>
+<style>
+  :root { --red: #e11d48; --red-2: #f43f5e; --red-deep: #9f1239; --ink: #fff; --dim: rgba(255,255,255,.75); --slab: #18181b; --gold: #facc15; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #root { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .a { position: relative; text-align: center; }
+  .gift { object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+  .gift-fb { display: inline-flex; align-items: center; justify-content: center; border-radius: 18px; background: var(--red); font-weight: 900; }
+  .who { font-weight: 800; }
+  .what { color: var(--dim); }
+  .x { color: var(--gold); font-weight: 900; }
+  .num { font-variant-numeric: tabular-nums; }
+  .leave { animation: leave .45s ease forwards !important; }
+  @keyframes leave { to { opacity: 0; transform: scale(.92) translateY(10px); } }
+
+  /* 01 Pop Card */
+  .g1 { display: flex; align-items: center; gap: 16px; padding: 14px 22px 14px 14px; border-radius: 20px; background: var(--slab); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 14px 34px rgba(0,0,0,.45); animation: popUp .55s cubic-bezier(.2,1.4,.4,1); text-align: left; }
+  .g1 .gift, .g1 .gift-fb { width: 74px; height: 74px; }
+  .g1 .who { font-size: 22px; } .g1 .what { font-size: 17px; }
+  @keyframes popUp { from { opacity: 0; transform: translateY(60px) scale(.8); } to { opacity: 1; transform: none; } }
+
+  /* 02 Neon Burst */
+  .g2 { padding: 20px 30px; }
+  .g2::before { content: ""; position: absolute; inset: -40px; background: radial-gradient(circle, rgba(244,63,94,.55), transparent 65%); animation: pulseGlow 1.6s ease-in-out infinite; z-index: -1; }
+  .g2 .gift, .g2 .gift-fb { width: 120px; height: 120px; animation: spinIn .8s cubic-bezier(.2,1.2,.4,1); }
+  .g2 .who { font-size: 24px; color: #ffe4ec; text-shadow: 0 0 10px var(--red-2), 0 0 22px var(--red); margin-top: 6px; }
+  .g2 .what { font-size: 18px; text-shadow: 0 0 8px var(--red); color: #fff; }
+  @keyframes spinIn { from { transform: rotate(-200deg) scale(0); } to { transform: none; } }
+  @keyframes pulseGlow { 50% { transform: scale(1.12); opacity: .7; } }
+
+  /* 03 Banner Slide */
+  .g3 { display: flex; align-items: center; gap: 14px; padding: 10px 34px 10px 12px; background: linear-gradient(90deg, var(--red-deep), var(--red) 60%, var(--red-2)); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%); animation: slideIn .6s cubic-bezier(.2,.9,.3,1); text-align: left; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  .g3 .gift, .g3 .gift-fb { width: 60px; height: 60px; }
+  .g3 .who { font-size: 20px; } .g3 .what { font-size: 16px; color: rgba(255,255,255,.88); }
+  @keyframes slideIn { from { transform: translateX(-120vw); } to { transform: none; } }
+
+  /* 04 Big Center */
+  .g4 .gift, .g4 .gift-fb { width: 190px; height: 190px; animation: bounceIn .9s cubic-bezier(.2,1.6,.4,1); }
+  .g4 .who { font-size: 30px; margin-top: 4px; text-shadow: 0 3px 10px rgba(0,0,0,.7); }
+  .g4 .what { font-size: 20px; text-shadow: 0 2px 8px rgba(0,0,0,.7); color: #fff; }
+  @keyframes bounceIn { 0% { transform: scale(0); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+  /* 05 Confetti */
+  .g5 { padding: 16px 26px; border-radius: 22px; background: rgba(24,24,27,.88); box-shadow: 0 14px 34px rgba(0,0,0,.45); animation: popUp .5s ease; }
+  .g5 .gift, .g5 .gift-fb { width: 96px; height: 96px; }
+  .g5 .who { font-size: 22px; margin-top: 4px; } .g5 .what { font-size: 17px; }
+  .conf { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  /* 06 Minimal Toast */
+  #root.top { align-items: flex-start; padding-top: 16px; }
+  .g6 { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 999px; background: rgba(24,24,27,.9); box-shadow: 0 6px 16px rgba(0,0,0,.35); animation: drop .4s ease; font-size: 15px; }
+  .g6 .gift, .g6 .gift-fb { width: 36px; height: 36px; border-radius: 50%; }
+  .g6 .who { font-size: 15px; } .g6 .what { font-size: 15px; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
+
+  /* 07 Arcade */
+  .g7 { font-family: "Courier New", ui-monospace, monospace; padding: 14px 24px; background: #0b0b0f; border: 4px solid #fff; box-shadow: 6px 6px 0 var(--red); animation: popUp .3s steps(3); }
+  .g7 .new { font-size: 24px; font-weight: 900; color: var(--gold); letter-spacing: .2em; animation: blink .5s steps(2) infinite; }
+  .g7 .gift, .g7 .gift-fb { width: 84px; height: 84px; image-rendering: pixelated; margin: 8px 0; }
+  .g7 .who { font-size: 20px; text-transform: uppercase; } .g7 .what { font-size: 16px; color: #a1a1aa; text-transform: uppercase; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* 08 Glass Bubble */
+  .g8 { width: 230px; height: 230px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(255,255,255,.12); backdrop-filter: blur(10px); border: 2px solid rgba(255,255,255,.35); box-shadow: inset 0 0 40px rgba(255,255,255,.12), 0 14px 34px rgba(0,0,0,.4); animation: float 3s ease-in-out infinite, popUp .5s ease; }
+  .g8 .gift, .g8 .gift-fb { width: 96px; height: 96px; }
+  .g8 .who { font-size: 18px; margin-top: 6px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .g8 .what { font-size: 14px; }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+
+  /* 09 Ribbon Drop */
+  #root.topc { align-items: flex-start; }
+  .g9 { padding: 20px 28px 28px; background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%); animation: ribbon .7s cubic-bezier(.2,1.3,.4,1); box-shadow: 0 10px 26px rgba(0,0,0,.4); min-width: 220px; }
+  .g9 .gift, .g9 .gift-fb { width: 80px; height: 80px; }
+  .g9 .who { font-size: 20px; } .g9 .what { font-size: 15px; color: rgba(255,255,255,.88); }
+  @keyframes ribbon { from { transform: translateY(-110%); } to { transform: none; } }
+
+  /* 10 Combo Spotlight */
+  .g10 { padding: 10px 20px; }
+  .g10::before { content: ""; position: absolute; left: 50%; top: -60px; width: 320px; height: 360px; transform: translateX(-50%); background: conic-gradient(from 160deg at 50% 0, transparent 0deg, rgba(250,204,21,.35) 20deg, transparent 40deg); z-index: -1; }
+  .g10 .row { display: flex; align-items: center; gap: 12px; justify-content: center; }
+  .g10 .gift, .g10 .gift-fb { width: 110px; height: 110px; animation: bounceIn .7s ease; }
+  .g10 .combo { font-size: 72px; font-weight: 900; color: var(--gold); -webkit-text-stroke: 3px #7c2d12; animation: comboPop .5s ease; }
+  .g10 .who { font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,.7); } .g10 .what { font-size: 16px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  @keyframes comboPop { 0% { transform: scale(2.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+  #wm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+  #wm span { transform: rotate(-12deg); font-size: 40px; font-weight: 900; letter-spacing: .15em; color: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.55); padding: 6px 18px; border-radius: 10px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .locked { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: rgba(24,24,27,.85); border: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 600; color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="wm"><span>PREVIEW · PRO</span></div>
+<script>
+(function () {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const preview = params.get('preview');
+    const root = document.getElementById('root');
+    const wm = document.getElementById('wm');
+
+    let state = null;
+    let current = null;
+    let removeTimer = null;
+    let lastAlertAt = 0;
+
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
+
+    function giftImg(a) {
+        const fb = `<span class="gift gift-fb">🎁</span>`;
+        if (!a.giftImage) return fb;
+        return `<img class="gift" src="${esc(a.giftImage)}" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'gift gift-fb', textContent: '🎁' }))">`;
+    }
+
+    function line(a) {
+        const combo = state?.showCombo !== false && a.repeatCount > 1 ? ` <span class="x num">x${fmt(a.repeatCount)}</span>` : '';
+        return { who: esc(a.nickname), what: `mengirim ${esc(a.giftName)}${combo}` };
+    }
+
+    const LAYOUTS = {
+        '01': (a, l) => `<div class="a g1">${giftImg(a)}<div><div class="who">${l.who}</div><div class="what">${l.what}</div></div></div>`,
+        '02': (a, l) => `<div class="a g2">${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '03': (a, l) => `<div class="a g3">${giftImg(a)}<div><div class="who">${l.who}</div><div class="what">${l.what}</div></div></div>`,
+        '04': (a, l) => `<div class="a g4">${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '05': (a, l) => `<div class="a g5">${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '06': (a, l) => `<div class="a g6">${giftImg(a)}<span class="who">${l.who}</span><span class="what">${l.what}</span></div>`,
+        '07': (a, l) => `<div class="a g7"><div class="new">NEW GIFT!</div>${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '08': (a, l) => `<div class="a g8">${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '09': (a, l) => `<div class="a g9">${giftImg(a)}<div class="who">${l.who}</div><div class="what">${l.what}</div></div>`,
+        '10': (a, l) => `<div class="a g10"><div class="row">${giftImg(a)}${a.repeatCount > 1 ? `<span class="combo num">x${fmt(a.repeatCount)}</span>` : ''}</div><div class="who">${l.who}</div><div class="what">mengirim ${esc(a.giftName)}</div></div>`,
+    };
+
+    function layoutKey() {
+        return String(state?.style || 'giftfx-01').split('-').pop();
+    }
+
+    function confetti() {
+        const colors = ['#f43f5e', '#facc15', '#ffffff', '#fb7185', '#22d3ee', '#a78bfa'];
+        for (let i = 0; i < 40; i++) {
+            const c = document.createElement('span');
+            c.className = 'conf';
+            c.style.left = Math.random() * 100 + 'vw';
+            c.style.background = colors[i % colors.length];
+            c.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';
+            c.style.animationDelay = Math.random() * 0.6 + 's';
+            document.body.appendChild(c);
+            setTimeout(() => c.remove(), 4500);
+        }
+    }
+
+    function show(alert, durationSeconds) {
+        if (!state || state.locked) return;
+        lastAlertAt = Date.now();
+        clearTimeout(removeTimer);
+        const key = layoutKey();
+        root.className = key === '06' ? 'top' : key === '09' ? 'topc' : '';
+        root.innerHTML = (LAYOUTS[key] || LAYOUTS['01'])(alert, line(alert));
+        current = root.firstElementChild;
+        if (key === '05') confetti();
+        const ms = (durationSeconds || state.durationSeconds || 5) * 1000;
+        removeTimer = setTimeout(() => {
+            if (!current) return;
+            current.classList.add('leave');
+            const el = current;
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 450);
+            current = null;
+        }, ms);
+    }
+
+    // In the app's style preview there are no real gifts, so loop a sample.
+    const SAMPLE = { nickname: 'Rina Ayu', giftName: 'Rose', giftImage: null, repeatCount: 5, diamonds: 5 };
+    if (preview) {
+        setInterval(() => {
+            // Loop on the sample's own length, not the configured duration,
+            // so a long display time doesn't leave the preview blank.
+            const sampleSeconds = Math.min(4, state?.durationSeconds || 4);
+            if (state && !state.locked && Date.now() - lastAlertAt > sampleSeconds * 1000 + 1200) show({ ...SAMPLE, giftImage: state.sampleImage || null }, sampleSeconds);
+        }, 500);
+    }
+
+    function connect() {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const query = new URLSearchParams({ widget: 'gift-alert', token: token || '' });
+        if (preview) query.set('preview', preview);
+        const ws = new WebSocket(`${proto}://${location.host}/ws?${query}`);
+        ws.addEventListener('message', (event) => {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'state') {
+                    const styleChanged = state && state.style !== msg.style;
+                    state = msg;
+                    wm.style.display = msg.watermark ? 'flex' : 'none';
+                    if (msg.locked) {
+                        root.className = '';
+                        root.innerHTML = '<div class="locked"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Style Pro terkunci — langganan di aplikasi Sampoernafinity</div>';
+                    } else if (styleChanged || root.querySelector('.locked')) {
+                        root.innerHTML = '';
+                        lastAlertAt = 0;
+                    }
+                }
+                if (msg.type === 'alert') show(msg.alert, msg.durationSeconds);
+            } catch {
+                // Ignore malformed messages.
+            }
+        });
+        ws.addEventListener('close', () => setTimeout(connect, 3000));
+        ws.addEventListener('error', () => ws.close());
+    }
+
+    connect();
+})();
+</script>
+</body>
+</html>

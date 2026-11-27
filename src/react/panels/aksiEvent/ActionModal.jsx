@@ -4,6 +4,7 @@ import BehaviorFields from './BehaviorFields.jsx';
 import ActionAdvancedSettings from './ActionAdvancedSettings.jsx';
 import { BEHAVIOR_TYPE_KEYS } from './ActionsTable.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 function behaviorTypes(t) {
     return BEHAVIOR_TYPE_KEYS.map((type) => ({ type, label: t(`aksiEvent.behaviorType.${type}`) }));
@@ -70,6 +71,7 @@ const DEFAULT_FORM = {
 
 export default function ActionModal({ action, screens, onClose, onSaved }) {
     const { t } = useLanguage();
+    const toast = useToast();
     const BEHAVIOR_TYPES = behaviorTypes(t);
     const isEdit = Boolean(action);
     const [form, setForm] = useState(() => ({
@@ -153,6 +155,7 @@ export default function ActionModal({ action, screens, onClose, onSaved }) {
 
         try {
             const saved = isEdit ? await window.api.actions.update(action.id, payload) : await window.api.actions.create(payload);
+            toast.success(isEdit ? t('toast.actionUpdated') : t('toast.actionCreated'));
             onSaved(saved);
         } catch (err) {
             setSubmitError(err?.message || t('aksiEvent.actionModal.errorSaveGeneric'));

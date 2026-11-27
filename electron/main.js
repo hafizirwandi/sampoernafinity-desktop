@@ -3,6 +3,17 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { saveToken, loadToken, clearToken } = require('./tokenStore');
 const tiktokConnection = require('./tiktokConnection');
+const eulerKeyStore = require('./eulerKeyStore');
+const entitlements = require('./entitlements');
+const goalStore = require('./goalStore');
+const goalEngine = require('./goalEngine');
+const overlayTemplates = require('./overlayTemplates');
+const widgetStore = require('./widgetStore');
+const leaderboardEngine = require('./leaderboardEngine');
+const chatEngine = require('./chatEngine');
+const subathonEngine = require('./subathonEngine');
+const giftAlertEngine = require('./giftAlertEngine');
+const votingEngine = require('./votingEngine');
 const statsStore = require('./statsStore');
 const giftsStore = require('./giftsStore');
 const actionsStore = require('./actionsStore');
@@ -83,9 +94,17 @@ function createWindow() {
     });
 }
 
+let lastTiktokStatus = 'idle';
 tiktokConnection.onStateChange((state) => {
     mainWindow?.webContents.send('tiktok:status', state);
     updater.setLiveActive(state.status === 'connected');
+    // Goals are per stream: start counting from zero on each new LIVE connection.
+    if (state.status === 'connected' && lastTiktokStatus !== 'connected') {
+        goalEngine.resetAll();
+        leaderboardEngine.resetAll();
+        chatEngine.clear();
+    }
+    lastTiktokStatus = state.status;
 });
 
 function handleDeepLink(url) {
@@ -170,6 +189,24 @@ if (!gotLock) {
             toAssetUrl,
         });
 
+        goalEngine.start({
+            tiktokConnection,
+            overlayServer,
+            // Goal-reached actions are an Aksi & Event feature.
+            runAction: (actionId, context) => {
+                if (!entitlements.has(entitlements.FEATURES.AKSI_EVENT)) {
+                    throw new Error('Aksi saat target tercapai butuh paket dengan fitur Aksi & Event.');
+                }
+                return runActionById(actionId, context);
+            },
+        });
+
+        leaderboardEngine.start({ tiktokConnection, overlayServer });
+        chatEngine.start({ tiktokConnection, overlayServer });
+        subathonEngine.start({ tiktokConnection, overlayServer });
+        giftAlertEngine.start({ tiktokConnection, overlayServer });
+        votingEngine.start({ tiktokConnection, overlayServer });
+
         ttsEngine.start({
             tiktokConnection,
             getWebContents: () => mainWindow?.webContents,
@@ -249,6 +286,8 @@ ipcMain.handle('auth:login', async (_event, { email, password }) => {
     });
 
     saveToken(data.token);
+    entitlements.setFromUser(data.user);
+    refreshOverlayTemplates();
 
     return data.user;
 });
@@ -266,6 +305,8 @@ ipcMain.handle('auth:session', async () => {
             headers: { Authorization: `Bearer ${token}` },
         });
 
+        entitlements.setFromUser(data.user);
+        refreshOverlayTemplates();
         return data.user;
     } catch (error) {
         // Outdated build, not a bad token — keep the user signed in so they
@@ -278,6 +319,9 @@ ipcMain.handle('auth:session', async () => {
 ipcMain.handle('auth:logout', async () => {
     const token = loadToken();
     clearToken();
+    entitlements.clear();
+    overlayTemplates.reset();
+    refreshAllWidgets();
     await tiktokConnection.disconnect();
 
     if (token) {
@@ -292,11 +336,85 @@ ipcMain.handle('auth:logout', async () => {
     }
 });
 
+// --- Subscription packages & Midtrans payments -----------------------------
+
+function authHeaders() {
+    const token = loadToken();
+    if (!token) throw new Error('Kamu harus masuk dulu.');
+    return { Authorization: `Bearer ${token}` };
+}
+
+ipcMain.handle('packages:list', () => apiFetch('/api/packages', { headers: authHeaders() }));
+
+// Subscription time left, total paid and payment history for the
+// "Riwayat Transaksi" page.
+ipcMain.handle('billing:get', (_event, { status, page } = {}) => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (page) params.set('page', String(page));
+    const query = params.toString();
+    return apiFetch(`/api/billing${query ? `?${query}` : ''}`, { headers: authHeaders() });
+});
+
+// Creates a Snap checkout on the server and opens Midtrans' hosted payment
+// page in the user's real browser (keeps card/bank flows out of the app).
+ipcMain.handle('payments:create', async (_event, packageId) => {
+    const data = await apiFetch('/api/payments', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ package_id: packageId }),
+    });
+
+    await openMidtransUrl(data.payment?.redirect_url);
+    return data.payment;
+});
+
+ipcMain.handle('payments:open', (_event, redirectUrl) => openMidtransUrl(redirectUrl));
+
+// Polled by the Paket page while the buyer pays; once the payment is paid
+// the returned entitlements unlock features immediately.
+ipcMain.handle('payments:status', async (_event, orderId) => {
+    const data = await apiFetch(`/api/payments/${encodeURIComponent(orderId)}`, { headers: authHeaders() });
+    if (data.entitlements) {
+        entitlements.setFromUser(data.entitlements);
+        if (data.payment?.status === 'paid') refreshOverlayTemplates();
+    }
+    return data;
+});
+
+// Only ever open Midtrans' own pages — the URL comes from our server, but
+// shell.openExternal on an arbitrary URL is too sharp an edge to leave open.
+async function openMidtransUrl(url) {
+    let parsed;
+    try {
+        parsed = new URL(url);
+    } catch {
+        throw new Error('Link pembayaran tidak valid.');
+    }
+
+    if (parsed.protocol !== 'https:' || !/(^|\.)midtrans\.com$/.test(parsed.hostname)) {
+        throw new Error('Link pembayaran tidak valid.');
+    }
+
+    await shell.openExternal(parsed.toString());
+}
+
 // --- TikTok Live connection ------------------------------------------------
 
 ipcMain.handle('tiktok:connect', (_event, username) => tiktokConnection.connect(username));
 ipcMain.handle('tiktok:disconnect', () => tiktokConnection.disconnect());
 ipcMain.handle('tiktok:status', () => tiktokConnection.getState());
+ipcMain.handle('tiktok:euler-key:get', () => eulerKeyStore.getKeyInfo());
+ipcMain.handle('tiktok:euler-key:set', (_event, key) => {
+    eulerKeyStore.saveKey(key);
+    return eulerKeyStore.getKeyInfo();
+});
+ipcMain.handle('tiktok:euler-key:clear', () => {
+    eulerKeyStore.clearKey();
+    return eulerKeyStore.getKeyInfo();
+});
+// Fixed URL only — the renderer can't make this open arbitrary links.
+ipcMain.handle('tiktok:euler-key:open-site', () => shell.openExternal('https://www.eulerstream.com/'));
 
 // --- Local live stats -------------------------------------------------------
 
@@ -427,10 +545,22 @@ ipcMain.handle('sounds:trending', (_event, page) => soundLibrary.trending(page))
 
 // Runs an Aksi against a synthetic sample context so it can be tested from
 // the Aksi table without needing a real TikTok LIVE event to trigger it.
-ipcMain.handle('actions:run', async (_event, id) => {
+function runActionById(id, context) {
     const action = actionsStore.get(id);
     if (!action) throw new Error('Aksi tidak ditemukan.');
 
+    const overlaySettings = overlayStore.getSettings();
+
+    return actionExecutor.run(action, context, {
+        webContents: mainWindow?.webContents,
+        toAssetUrl,
+        overlayServer,
+        overlayThroughOverlay: overlaySettings.playAudioThroughOverlay,
+        screenConnected: action.screenId ? overlayServer.isScreenConnected(action.screenId) : false,
+    });
+}
+
+ipcMain.handle('actions:run', async (_event, id) => {
     const sampleContext = {
         nickname: 'TestUser',
         username: 'testuser',
@@ -442,15 +572,246 @@ ipcMain.handle('actions:run', async (_event, id) => {
         likeCount: 5,
     };
 
-    const overlaySettings = overlayStore.getSettings();
+    return runActionById(id, sampleContext);
+});
 
-    return actionExecutor.run(action, sampleContext, {
-        webContents: mainWindow?.webContents,
-        toAssetUrl,
-        overlayServer,
-        overlayThroughOverlay: overlaySettings.playAudioThroughOverlay,
-        screenConnected: action.screenId ? overlayServer.isScreenConnected(action.screenId) : false,
-    });
+// --- Goal Overlay ------------------------------------------------------------
+
+// Re-fetches which overlay styles this user may use (after login, session
+// restore or a successful payment), then re-renders open widget pages so a
+// lapsed/new subscription takes effect without reloading OBS.
+async function refreshOverlayTemplates() {
+    await overlayTemplates.refresh(() => apiFetch('/api/overlay-templates', { headers: authHeaders() }));
+    refreshAllWidgets();
+    mainWindow?.webContents.send('goals:templates-changed');
+}
+
+function goalWidgetUrl(type, previewStyle) {
+    const settings = overlayStore.getSettings();
+    if (!overlayServer.isRunning() || !settings.port) return null;
+    const params = new URLSearchParams({ widget: goalEngine.GOALS[type].widget, token: settings.token });
+    if (previewStyle) params.set('preview', previewStyle);
+    return `http://127.0.0.1:${settings.port}/widget/goal.html?${params}`;
+}
+
+function goalSnapshot(type) {
+    const widget = goalEngine.GOALS[type].widget;
+    return {
+        config: goalStore.get(type),
+        current: goalEngine.getProgress(type),
+        activeStyle: goalEngine.effectiveStyle(type),
+        activeLocked: goalEngine.isStyleLocked(type),
+        templates: overlayTemplates.list(widget),
+        hasPro: overlayTemplates.hasPro(),
+        // No link at all while the saved style is an unpaid Pro style.
+        url: goalEngine.isStyleLocked(type) ? null : goalWidgetUrl(type),
+        obsConnected: overlayServer.widgetClientCount(widget),
+    };
+}
+
+ipcMain.handle('goals:get', (_event, type) => {
+    assertGoalType(type);
+    return goalSnapshot(type);
+});
+
+function assertGoalType(type) {
+    if (!goalEngine.GOALS[type]) throw new Error(`Goal "${type}" tidak dikenal.`);
+}
+
+ipcMain.handle('goals:update', (_event, type, patch = {}) => {
+    assertGoalType(type);
+    // Pro styles can't be selected without the Pro overlay feature — the
+    // UI hides them too, this is the real gate.
+    if (patch.styleKey !== undefined && !overlayTemplates.isUnlocked(goalEngine.GOALS[type].widget, patch.styleKey)) {
+        throw new Error('Style ini khusus Pro. Langganan dulu untuk memakainya.');
+    }
+    goalStore.update(type, patch);
+    goalEngine.refresh(type);
+    return goalSnapshot(type);
+});
+
+ipcMain.handle('goals:reset', (_event, type) => {
+    goalEngine.reset(type);
+    return goalSnapshot(type);
+});
+
+// "Test" button: pretend some likes came in so the widget animates in OBS.
+ipcMain.handle('goals:test', (_event, type, amount) => {
+    goalEngine.add(type, amount);
+    return goalSnapshot(type);
+});
+
+ipcMain.handle('goals:preview-url', (_event, type, styleKey) => goalWidgetUrl(type, styleKey));
+
+ipcMain.handle('goals:refresh-templates', async (_event, type) => {
+    await refreshOverlayTemplates();
+    return goalSnapshot(type);
+});
+
+// --- Simulator ------------------------------------------------------------------
+
+const SIM_TYPES = ['like', 'follow', 'share', 'subscribe', 'join', 'chat', 'gift'];
+
+// Builds a realistic live event from the Simulator panel and runs it through
+// every engine, exactly as if it came from TikTok.
+ipcMain.handle('simulator:emit', (_event, payload = {}) => {
+    if (!SIM_TYPES.includes(payload.type)) throw new Error('Jenis event simulasi tidak dikenal.');
+
+    const viewer = payload.user || {};
+    const nickname = String(viewer.nickname || 'Penonton Simulasi').slice(0, 40);
+    const user = {
+        uniqueId: String(viewer.uniqueId || nickname.toLowerCase().replace(/[^a-z0-9_.]/g, '') || 'simulasi').slice(0, 40),
+        nickname,
+        avatar: undefined,
+        isFollower: !!viewer.isFollower,
+        isSubscriber: !!viewer.isSubscriber,
+        isModerator: !!viewer.isModerator,
+        isFriend: !!viewer.isFriend,
+        teamLevel: 0,
+    };
+
+    const event = { type: payload.type, user };
+
+    if (payload.type === 'like') {
+        event.count = Math.min(100000, Math.max(1, Math.floor(Number(payload.count) || 1)));
+        event.total = String(event.count);
+    } else if (payload.type === 'chat') {
+        event.content = String(payload.content || '').slice(0, 300);
+        if (!event.content.trim()) throw new Error('Isi komentar dulu.');
+    } else if (payload.type === 'gift') {
+        const repeat = Math.min(9999, Math.max(1, Math.floor(Number(payload.repeatCount) || 1)));
+        const coin = Math.max(0, Math.floor(Number(payload.coin) || 1));
+        event.giftId = payload.giftId;
+        event.giftName = String(payload.giftName || 'Gift');
+        event.giftImage = /^https?:\/\//.test(String(payload.giftImage || '')) ? payload.giftImage : undefined;
+        event.repeatCount = repeat;
+        event.comboCount = repeat;
+        event.diamonds = coin * repeat;
+    }
+
+    tiktokConnection.simulate(event);
+    return { ok: true, event: { type: event.type, count: event.count, diamonds: event.diamonds } };
+});
+
+// --- Leaderboard & chat overlays ---------------------------------------------
+
+const WIDGET_PAGES = {
+    'top-likers': 'leaderboard.html',
+    'top-gifters': 'leaderboard.html',
+    chat: 'chat.html',
+    subathon: 'subathon.html',
+    'gift-alert': 'giftalert.html',
+    voting: 'voting.html',
+};
+
+function refreshAllWidgets() {
+    goalEngine.refreshAll();
+    leaderboardEngine.refreshAll();
+    chatEngine.broadcastState();
+    subathonEngine.broadcast();
+    giftAlertEngine.broadcastState();
+    votingEngine.broadcast();
+}
+
+function assertWidget(widget) {
+    if (!WIDGET_PAGES[widget]) throw new Error(`Widget "${widget}" tidak dikenal.`);
+}
+
+function widgetLocked(widget) {
+    if (widget === 'chat') return chatEngine.isLocked();
+    if (widget === 'subathon') return subathonEngine.isLocked();
+    if (widget === 'gift-alert') return giftAlertEngine.isLocked();
+    if (widget === 'voting') return votingEngine.isLocked();
+    return leaderboardEngine.isLocked(widget);
+}
+
+function widgetUrl(widget, previewStyle) {
+    const settings = overlayStore.getSettings();
+    if (!overlayServer.isRunning() || !settings.port) return null;
+    const params = new URLSearchParams({ widget, token: settings.token });
+    if (previewStyle) params.set('preview', previewStyle);
+    return `http://127.0.0.1:${settings.port}/widget/${WIDGET_PAGES[widget]}?${params}`;
+}
+
+function widgetSnapshot(widget) {
+    const config = widgetStore.get(widget);
+    const locked = widgetLocked(widget);
+    return {
+        config,
+        activeStyle: config.styleKey,
+        activeLocked: locked,
+        templates: overlayTemplates.list(widget),
+        hasPro: overlayTemplates.hasPro(),
+        // No link while the saved style is an unpaid Pro style.
+        url: locked ? null : widgetUrl(widget),
+        obsConnected: overlayServer.widgetClientCount(widget),
+        topEntries: leaderboardEngine.BOARDS[widget] ? leaderboardEngine.entries(widget) : undefined,
+        timer: widget === 'subathon' ? subathonEngine.snapshot() : undefined,
+        vote: widget === 'voting' ? votingEngine.snapshot() : undefined,
+    };
+}
+
+ipcMain.handle('widgets:get', (_event, widget) => {
+    assertWidget(widget);
+    return widgetSnapshot(widget);
+});
+
+ipcMain.handle('widgets:update', (_event, widget, patch = {}) => {
+    assertWidget(widget);
+    if (patch.styleKey !== undefined && !overlayTemplates.isUnlocked(widget, patch.styleKey)) {
+        throw new Error('Style ini khusus Pro. Langganan dulu untuk memakainya.');
+    }
+    widgetStore.update(widget, patch);
+    refreshAllWidgets();
+    return widgetSnapshot(widget);
+});
+
+ipcMain.handle('widgets:test', (_event, widget) => {
+    assertWidget(widget);
+    if (widget === 'chat') chatEngine.test();
+    else if (widget === 'subathon') subathonEngine.addSeconds(60, 'Tes', { manual: true });
+    else if (widget === 'gift-alert') giftAlertEngine.test();
+    else if (widget === 'voting') votingEngine.testVotes();
+    else leaderboardEngine.test(widget);
+    return widgetSnapshot(widget);
+});
+
+ipcMain.handle('widgets:reset', (_event, widget) => {
+    assertWidget(widget);
+    if (widget === 'chat') chatEngine.clear();
+    else if (widget === 'subathon') subathonEngine.reset();
+    else if (widget === 'gift-alert') giftAlertEngine.clear();
+    else if (widget === 'voting') votingEngine.reset();
+    else leaderboardEngine.reset(widget);
+    return widgetSnapshot(widget);
+});
+
+// Subathon timer controls from the app: start / pause / add or remove time.
+ipcMain.handle('subathon:control', (_event, action, seconds) => {
+    if (action === 'start') subathonEngine.startTimer();
+    else if (action === 'pause') subathonEngine.pause();
+    else if (action === 'reset') subathonEngine.reset();
+    else if (action === 'add') {
+        const value = Math.trunc(Number(seconds) || 0);
+        if (!value) throw new Error('Jumlah waktu tidak valid.');
+        if (!subathonEngine.addSeconds(value, value > 0 ? 'Ditambah manual' : 'Dikurangi manual', { manual: true })) {
+            throw new Error('Mulai timer dulu sebelum menambah waktu.');
+        }
+    } else throw new Error('Aksi timer tidak dikenal.');
+    return widgetSnapshot('subathon');
+});
+
+ipcMain.handle('voting:control', (_event, action) => {
+    if (action === 'start') votingEngine.startRound();
+    else if (action === 'stop') votingEngine.stop();
+    else if (action === 'reset') votingEngine.reset();
+    else throw new Error('Aksi voting tidak dikenal.');
+    return widgetSnapshot('voting');
+});
+
+ipcMain.handle('widgets:preview-url', (_event, widget, styleKey) => {
+    assertWidget(widget);
+    return widgetUrl(widget, styleKey);
 });
 
 // --- Event (Triggers) ---------------------------------------------------
@@ -468,7 +829,12 @@ ipcMain.handle('events:simulate', (_event, liveEvent) => eventEngine.simulate(li
 
 // --- Overlay (local OBS/Live Studio browser-source server) -------------
 
-ipcMain.handle('overlay:get-settings', () => overlayStore.getSettings());
+// port is reported as null while the server isn't actually listening, so
+// the UI shows "server inactive" instead of handing out a dead overlay link.
+ipcMain.handle('overlay:get-settings', () => {
+    const settings = overlayStore.getSettings();
+    return { ...settings, port: overlayServer.isRunning() ? settings.port : null };
+});
 ipcMain.handle('overlay:update-settings', (_event, payload) => overlayStore.updateSettings(payload));
 ipcMain.handle('overlay:list-screens', () => overlayStore.listScreens());
 ipcMain.handle('overlay:add-screen', (_event, name) => overlayStore.addScreen(name));

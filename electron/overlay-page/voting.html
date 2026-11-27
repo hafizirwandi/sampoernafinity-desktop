@@ -1,0 +1,280 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Voting Overlay</title>
+<style>
+  :root { --red: #e11d48; --red-2: #f43f5e; --ink: #fff; --dim: rgba(255,255,255,.72); --slab: #18181b; --gold: #facc15; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #root { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 12px; }
+  .w { width: min(100%, 560px); }
+  .num { font-variant-numeric: tabular-nums; }
+  .bar-t { transition: width .6s cubic-bezier(.2,.8,.2,1), height .6s cubic-bezier(.2,.8,.2,1); }
+  .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .q { font-size: 20px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+  .chip { flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; background: var(--red); }
+  .chip.ended { background: #3f3f46; } .chip.idle { background: #3f3f46; }
+  .hint { font-size: 12px; color: var(--dim); display: inline-flex; align-items: center; gap: 4px; }
+  .hint b { color: #fff; background: rgba(255,255,255,.14); padding: 0 6px; border-radius: 4px; }
+  .hint img { width: 18px; height: 18px; object-fit: contain; }
+  .crown { margin-left: 6px; }
+  .win-glow { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(250,204,21,.45) !important; }
+  .foot { margin-top: 8px; font-size: 12px; color: var(--dim); text-align: right; }
+
+  /* 01 Classic Bars */
+  .v1 { padding: 14px 16px; border-radius: 16px; background: rgba(24,24,27,.85); box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  .v1 .opt { margin-top: 10px; }
+  .v1 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; }
+  .v1 .track { margin-top: 5px; height: 12px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .v1 .fill { height: 100%; border-radius: 999px; }
+  .v1 .opt.win .row { color: var(--gold); }
+
+  /* 02 Versus Split */
+  .v2 .split { display: flex; height: 46px; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.4); background: #27272a; }
+  .v2 .seg { display: flex; align-items: center; justify-content: center; min-width: 0; font-size: 18px; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.5); overflow: hidden; }
+  .v2 .seg + .seg { border-left: 2px solid #18181b; }
+  .v2 .labels { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .v2 .lab { font-size: 15px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .v2 .lab .hint { display: block; font-weight: 400; }
+  .v2 .vs { align-self: center; font-size: 22px; font-weight: 900; color: var(--gold); text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+
+  /* 03 Glass Card */
+  .v3 { padding: 16px 18px; border-radius: 18px; background: rgba(24,24,27,.5); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+  .v3 .opt { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 10px; margin-top: 10px; }
+  .v3 .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .v3 .lb { font-size: 15px; font-weight: 700; }
+  .v3 .pc { font-size: 15px; font-weight: 800; }
+  .v3 .track { grid-column: 2 / 4; height: 5px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: -4px; }
+  .v3 .fill { height: 100%; border-radius: 999px; }
+
+  /* 04 Neon Bars */
+  .v4 .q { color: #ffe4ec; text-shadow: 0 0 8px var(--red-2), 0 0 18px var(--red); text-transform: uppercase; letter-spacing: .06em; }
+  .v4 .opt { margin-top: 12px; }
+  .v4 .row { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; text-shadow: 0 0 6px rgba(0,0,0,.8); }
+  .v4 .track { margin-top: 5px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); overflow: hidden; }
+  .v4 .fill { height: 100%; border-radius: 999px; }
+
+  /* 05 Columns */
+  .v5 { padding: 14px 16px; border-radius: 16px; background: rgba(24,24,27,.85); }
+  .v5 .cols { display: flex; align-items: flex-end; justify-content: center; gap: 14px; height: 180px; padding-top: 22px; }
+  .v5 .col { position: relative; width: 56px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .v5 .colbar { width: 100%; border-radius: 8px 8px 2px 2px; min-height: 4px; }
+  .v5 .colbar .pc { position: absolute; left: 0; right: 0; top: -2px; transform: translateY(-100%); text-align: center; font-size: 14px; font-weight: 900; }
+  .v5 .names { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
+  .v5 .names div { width: 56px; text-align: center; font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 06 Donut */
+  .v6 { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-radius: 18px; background: rgba(24,24,27,.85); }
+  .v6 svg { width: 150px; height: 150px; flex-shrink: 0; transform: rotate(-90deg); }
+  .v6 .center { position: relative; }
+  .v6 .center .tot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
+  .v6 .center .tot small { font-size: 11px; color: var(--dim); font-weight: 600; }
+  .v6 .legend { flex: 1; min-width: 0; }
+  .v6 .opt { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 14px; font-weight: 700; }
+  .v6 .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .v6 .opt .pc { margin-left: auto; font-weight: 900; }
+
+  /* 07 Arcade */
+  .v7 { font-family: "Courier New", ui-monospace, monospace; padding: 12px 16px; background: #0b0b0f; border: 4px solid #fff; box-shadow: 6px 6px 0 var(--red); }
+  .v7 .q { font-family: inherit; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; text-shadow: none; font-size: 18px; }
+  .v7 .opt { margin-top: 6px; font-size: 15px; font-weight: 900; text-transform: uppercase; }
+  .v7 .blocks { letter-spacing: 1px; white-space: nowrap; overflow: hidden; }
+
+  /* 08 Pill Chips */
+  .v8 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .v8 .pill { position: relative; flex: 1 1 140px; height: 48px; border-radius: 999px; background: rgba(24,24,27,.88); overflow: hidden; border: 2px solid var(--c); }
+  .v8 .pill .fill { position: absolute; inset: 0 auto 0 0; opacity: .85; }
+  .v8 .pill .in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
+  /* 09 Battle Cards */
+  .v9 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .v9 .card { padding: 12px 8px; border-radius: 16px; background: var(--slab); border-top: 5px solid var(--c); text-align: center; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .v9 .art { height: 56px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; color: var(--c); }
+  .v9 .art img { max-height: 56px; max-width: 70px; object-fit: contain; }
+  .v9 .lb { font-size: 14px; font-weight: 700; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v9 .pc { font-size: 26px; font-weight: 900; }
+  .v9 .vt { font-size: 12px; color: var(--dim); }
+
+  /* 10 Ticker Banner */
+  .v10 { width: 100%; }
+  .v10 .bar { display: flex; align-items: stretch; height: 50px; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.4); background: var(--slab); }
+  .v10 .lab { flex-shrink: 0; display: flex; align-items: center; padding: 0 16px; background: var(--red); font-weight: 900; font-size: 15px; letter-spacing: .06em; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .v10 .items { flex: 1; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
+  /* Items are rendered twice; sliding by half loops seamlessly so every option is seen. */
+  .v10 .move { display: inline-flex; align-items: center; gap: 22px; padding-left: 16px; animation: vticker 16s linear infinite; }
+  .v10 .move .it:last-child { margin-right: 22px; }
+  @keyframes vticker { to { transform: translateX(-50%); } }
+  .v10 .it { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; }
+  .v10 .sw { width: 10px; height: 10px; border-radius: 3px; }
+
+  #wm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+  #wm span { transform: rotate(-12deg); font-size: 40px; font-weight: 900; letter-spacing: .15em; color: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.55); padding: 6px 18px; border-radius: 10px; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .locked { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: rgba(24,24,27,.85); border: 1px solid rgba(255,255,255,.12); font-size: 15px; font-weight: 600; color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="wm"><span>PREVIEW · PRO</span></div>
+<script>
+(function () {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const preview = params.get('preview');
+    const root = document.getElementById('root');
+    const wm = document.getElementById('wm');
+
+    // Fixed categorical order (validated for colour-blind separation on the
+    // dark surface); colour follows the option's position, labels are always shown.
+    const COLORS = ['#f43f5e', '#3b82f6', '#d97706', '#10b981', '#a855f7', '#0891b2'];
+    let state = null;
+    let clockOffset = 0;
+
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
+    const pct = (o) => (state.total > 0 ? Math.round((o.votes / state.total) * 100) : 0);
+    const isWin = (o) => state.status === 'ended' && (state.winnerIds || []).includes(o.id);
+    const crown = (o) => (isWin(o) ? '<span class="crown">👑</span>' : '');
+
+    function hint(o) {
+        if (state.mode === 'gift') {
+            const img = o.giftImage ? `<img src="${esc(o.giftImage)}" referrerpolicy="no-referrer" onerror="this.remove()">` : '🎁';
+            return `<span class="hint">${img} ${esc(o.giftName || 'gift')}</span>`;
+        }
+        return `<span class="hint">ketik <b>${esc(o.keyword)}</b></span>`;
+    }
+
+    function remaining() {
+        if (!state.endsAt) return null;
+        const ms = Math.max(0, state.endsAt - (Date.now() + clockOffset));
+        const s = Math.ceil(ms / 1000);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function chip() {
+        if (state.status === 'running') {
+            const left = remaining();
+            return `<span class="chip" data-chip>LIVE${left ? ' · ' + left : ''}</span>`;
+        }
+        return `<span class="chip ${state.status}">${state.status === 'ended' ? 'SELESAI' : 'BELUM MULAI'}</span>`;
+    }
+
+    function header() {
+        return `<div class="hd"><span class="q">${esc(state.title)}</span>${chip()}</div>`;
+    }
+
+    function footer() {
+        const unit = state.mode === 'gift' && state.countBy === 'diamonds' ? 'diamond' : 'suara';
+        return `<div class="foot num">${fmt(state.total)} ${unit}</div>`;
+    }
+
+    function donut(options) {
+        const r = 60, c = 2 * Math.PI * r;
+        let offset = 0;
+        const segs = options.map((o, i) => {
+            const len = state.total > 0 ? (o.votes / state.total) * c : 0;
+            const gap = len > 4 ? 2 : 0;
+            const seg = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${COLORS[i % 6]}" stroke-width="22" stroke-dasharray="${Math.max(0, len - gap).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+            offset += len;
+            return seg;
+        }).join('');
+        return `<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="22"/>${segs}</svg>`;
+    }
+
+    const LAYOUTS = {
+        '01': (o) => `<div class="w v1">${header()}${o.map((x, i) => `<div class="opt ${isWin(x) ? 'win' : ''}"><div class="row"><span>${esc(x.label)}${crown(x)} ${hint(x)}</span><span class="num">${pct(x)}%</span></div><div class="track"><div class="fill bar-t" style="width:${pct(x)}%;background:${COLORS[i % 6]}"></div></div></div>`).join('')}${footer()}</div>`,
+        '02': (o) => `<div class="w v2">${header()}<div class="split">${o.map((x, i) => `<div class="seg bar-t ${isWin(x) ? 'win-glow' : ''}" style="width:${state.total ? pct(x) : 100 / o.length}%;background:${COLORS[i % 6]}">${pct(x) >= 8 ? pct(x) + '%' : ''}</div>`).join('')}</div>
+            <div class="labels">${o.map((x, i) => `${i > 0 && o.length === 2 ? '<span class="vs">VS</span>' : ''}<div class="lab" style="color:${COLORS[i % 6]};${i === o.length - 1 && o.length > 1 ? 'text-align:right' : ''}"><span style="color:#fff">${esc(x.label)}${crown(x)}</span>${hint(x)}</div>`).join('')}</div>${footer()}</div>`,
+        '03': (o) => `<div class="w v3">${header()}${o.map((x, i) => `<div class="opt"><span class="dot" style="background:${COLORS[i % 6]}"></span><span class="lb">${esc(x.label)}${crown(x)} ${hint(x)}</span><span class="pc num">${pct(x)}%</span><div class="track"><div class="fill bar-t" style="width:${pct(x)}%;background:${COLORS[i % 6]}"></div></div></div>`).join('')}${footer()}</div>`,
+        '04': (o) => `<div class="w v4">${header()}${o.map((x, i) => `<div class="opt"><div class="row"><span>${esc(x.label)}${crown(x)} ${hint(x)}</span><span class="num">${pct(x)}%</span></div><div class="track"><div class="fill bar-t" style="width:${pct(x)}%;background:${COLORS[i % 6]};box-shadow:0 0 10px ${COLORS[i % 6]},0 0 22px ${COLORS[i % 6]}"></div></div></div>`).join('')}${footer()}</div>`,
+        '05': (o) => {
+            const max = Math.max(1, ...o.map((x) => x.votes));
+            return `<div class="w v5">${header()}<div class="cols">${o.map((x, i) => `<div class="col"><div class="colbar bar-t ${isWin(x) ? 'win-glow' : ''}" style="height:${((x.votes / max) * 100).toFixed(1)}%;background:${COLORS[i % 6]};position:relative"><span class="pc num">${pct(x)}%</span></div></div>`).join('')}</div>
+                <div class="names">${o.map((x) => `<div>${esc(x.label)}${crown(x)}</div>`).join('')}</div><div class="names">${o.map((x) => `<div>${hint(x)}</div>`).join('')}</div>${footer()}</div>`;
+        },
+        '06': (o) => `<div class="w v6"><div class="center">${donut(o)}<div class="tot num">${fmt(state.total)}<small>${state.mode === 'gift' && state.countBy === 'diamonds' ? 'diamond' : 'suara'}</small></div></div>
+            <div class="legend"><div class="q" style="font-size:17px">${esc(state.title)}</div>${chip()}${o.map((x, i) => `<div class="opt"><span class="dot" style="background:${COLORS[i % 6]}"></span><span>${esc(x.label)}${crown(x)}</span><span class="pc num">${pct(x)}%</span></div><div style="margin-left:18px">${hint(x)}</div>`).join('')}</div></div>`,
+        '07': (o) => `<div class="w v7">${header()}${o.map((x, i) => { const on = Math.round(pct(x) / 5); return `<div class="opt"><div style="display:flex;justify-content:space-between"><span>${esc(x.label)}${crown(x)}</span><span class="num">${pct(x)}%</span></div><div class="blocks" style="color:${COLORS[i % 6]}">${'█'.repeat(on)}<span style="color:#3f3f46">${'█'.repeat(20 - on)}</span></div>${hint(x)}</div>`; }).join('')}${footer()}</div>`,
+        '08': (o) => `<div class="w v8">${header()}<div class="pills">${o.map((x, i) => `<div class="pill ${isWin(x) ? 'win-glow' : ''}" style="--c:${COLORS[i % 6]}"><div class="fill bar-t" style="width:${pct(x)}%;background:${COLORS[i % 6]}"></div><div class="in"><span>${esc(x.label)}${crown(x)}</span><span class="num">${pct(x)}%</span></div></div>`).join('')}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">${o.map((x) => hint(x)).join('')}</div>${footer()}</div>`,
+        '09': (o) => `<div class="w v9">${header()}<div class="cards">${o.map((x, i) => `<div class="card ${isWin(x) ? 'win-glow' : ''}" style="--c:${COLORS[i % 6]}"><div class="art">${state.mode === 'gift' && x.giftImage ? `<img src="${esc(x.giftImage)}" referrerpolicy="no-referrer" onerror="this.remove()">` : esc(state.mode === 'gift' ? '🎁' : x.keyword)}</div>
+            <div class="lb">${esc(x.label)}${crown(x)}</div><div class="pc num">${pct(x)}%</div><div class="vt num">${fmt(x.votes)}</div></div>`).join('')}</div>${footer()}</div>`,
+        '10': (o) => {
+            const items = o.map((x, i) => `<span class="it"><span class="sw" style="background:${COLORS[i % 6]}"></span>${esc(x.label)}${crown(x)} <span class="num">${pct(x)}%</span> <span style="opacity:.75">${state.mode === 'gift' ? '' : '(' + esc(x.keyword) + ')'}</span></span>`).join('');
+            return `<div class="w v10"><div class="bar"><div class="lab">${esc(state.title)}</div><div class="items"><div class="move">${items}${items}</div></div></div></div>`;
+        },
+    };
+
+    let lastHtml = '';
+
+    function patch(a, b) {
+        if (a.childNodes.length !== b.childNodes.length) return false;
+        for (let i = 0; i < a.childNodes.length; i++) {
+            const x = a.childNodes[i], y = b.childNodes[i];
+            if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return false;
+            if (x.nodeType === 3) {
+                if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+                continue;
+            }
+            if (x.nodeType !== 1) continue;
+            for (const attr of ['style', 'class', 'src']) {
+                const v = y.getAttribute(attr);
+                if (x.getAttribute(attr) !== v) v === null ? x.removeAttribute(attr) : x.setAttribute(attr, v);
+            }
+            if (!patch(x, y)) return false;
+        }
+        return true;
+    }
+    function render() {
+        if (!state) return;
+        let html;
+        if (state.locked) {
+            html = '<div class="locked"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Style Pro terkunci — langganan di aplikasi Sampoernafinity</div>';
+        } else {
+            const key = String(state.style || 'vote-01').split('-').pop();
+            html = (LAYOUTS[key] || LAYOUTS['01'])(state.options || []);
+        }
+        if (html !== lastHtml) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            // Same shape (only numbers/widths changed) → patch in place so the
+            // bars animate; different shape → rebuild.
+            if (!patch(root, tmp)) root.innerHTML = html;
+            lastHtml = html;
+        }
+        wm.style.display = state.watermark && !state.locked ? 'flex' : 'none';
+    }
+
+    // Countdown chip ticks locally.
+    setInterval(() => {
+        if (!state || state.status !== 'running' || !state.endsAt) return;
+        const el = root.querySelector('[data-chip]');
+        const left = remaining();
+        if (el && left) el.textContent = 'LIVE · ' + left;
+    }, 500);
+
+    function connect() {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const query = new URLSearchParams({ widget: 'voting', token: token || '' });
+        if (preview) query.set('preview', preview);
+        const ws = new WebSocket(`${proto}://${location.host}/ws?${query}`);
+        ws.addEventListener('message', (event) => {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'state') {
+                    state = msg;
+                    clockOffset = (msg.serverNow || Date.now()) - Date.now();
+                    render();
+                }
+            } catch {
+                // Ignore malformed messages.
+            }
+        });
+        ws.addEventListener('close', () => setTimeout(connect, 3000));
+        ws.addEventListener('error', () => ws.close());
+    }
+
+    connect();
+})();
+</script>
+</body>
+</html>

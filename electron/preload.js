@@ -17,12 +17,52 @@ contextBridge.exposeInMainWorld('api', {
         connect: (username) => ipcRenderer.invoke('tiktok:connect', username),
         disconnect: () => ipcRenderer.invoke('tiktok:disconnect'),
         getStatus: () => ipcRenderer.invoke('tiktok:status'),
+        getEulerKey: () => ipcRenderer.invoke('tiktok:euler-key:get'),
+        setEulerKey: (key) => ipcRenderer.invoke('tiktok:euler-key:set', key),
+        clearEulerKey: () => ipcRenderer.invoke('tiktok:euler-key:clear'),
+        openEulerSite: () => ipcRenderer.invoke('tiktok:euler-key:open-site'),
         onStatus: (callback) => {
             const listener = (_event, state) => callback(state);
             ipcRenderer.on('tiktok:status', listener);
 
             return () => ipcRenderer.removeListener('tiktok:status', listener);
         },
+    },
+    packages: {
+        list: () => ipcRenderer.invoke('packages:list'),
+    },
+    goals: {
+        get: (type) => ipcRenderer.invoke('goals:get', type),
+        update: (type, patch) => ipcRenderer.invoke('goals:update', type, patch),
+        reset: (type) => ipcRenderer.invoke('goals:reset', type),
+        test: (type, amount) => ipcRenderer.invoke('goals:test', type, amount),
+        previewUrl: (type, styleKey) => ipcRenderer.invoke('goals:preview-url', type, styleKey),
+        refreshTemplates: (type) => ipcRenderer.invoke('goals:refresh-templates', type),
+        onTemplatesChanged: (callback) => {
+            const listener = () => callback();
+            ipcRenderer.on('goals:templates-changed', listener);
+            return () => ipcRenderer.removeListener('goals:templates-changed', listener);
+        },
+    },
+    simulator: {
+        emit: (payload) => ipcRenderer.invoke('simulator:emit', payload),
+    },
+    widgets: {
+        get: (widget) => ipcRenderer.invoke('widgets:get', widget),
+        update: (widget, patch) => ipcRenderer.invoke('widgets:update', widget, patch),
+        test: (widget) => ipcRenderer.invoke('widgets:test', widget),
+        reset: (widget) => ipcRenderer.invoke('widgets:reset', widget),
+        previewUrl: (widget, styleKey) => ipcRenderer.invoke('widgets:preview-url', widget, styleKey),
+        subathon: (action, seconds) => ipcRenderer.invoke('subathon:control', action, seconds),
+        voting: (action) => ipcRenderer.invoke('voting:control', action),
+    },
+    billing: {
+        get: (options) => ipcRenderer.invoke('billing:get', options),
+    },
+    payments: {
+        create: (packageId) => ipcRenderer.invoke('payments:create', packageId),
+        open: (redirectUrl) => ipcRenderer.invoke('payments:open', redirectUrl),
+        status: (orderId) => ipcRenderer.invoke('payments:status', orderId),
     },
     stats: {
         get: (options) => ipcRenderer.invoke('stats:get', options),

@@ -4,9 +4,11 @@ import ToggleSwitch from '../../components/ToggleSwitch.jsx';
 import SoundboardTable from './SoundboardTable.jsx';
 import SoundNotificationModal from './SoundNotificationModal.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 
 export default function SoundboardPanel() {
     const { t } = useLanguage();
+    const toast = useToast();
     const [sounds, setSounds] = useState([]);
     const [globalEnabled, setGlobalEnabled] = useState(true);
     const [search, setSearch] = useState('');
@@ -24,16 +26,20 @@ export default function SoundboardPanel() {
     async function toggleGlobalEnabled() {
         const next = await window.api.soundboard.setGlobalEnabled(!globalEnabled);
         setGlobalEnabled(next);
+        toast.success(next ? t('toast.soundboardEnabled') : t('toast.soundboardDisabled'));
     }
 
     async function handleToggle(id) {
         await window.api.soundboard.toggle(id);
-        await refresh();
+        const next = await window.api.soundboard.list();
+        setSounds(next);
+        toast.success(next.find((s) => s.id === id)?.enabled ? t('toast.soundEnabled') : t('toast.soundDisabled'));
     }
 
     async function handleRemove(id) {
         await window.api.soundboard.remove(id);
         await refresh();
+        toast.success(t('toast.soundRemoved'));
     }
 
     async function handleTest(id) {

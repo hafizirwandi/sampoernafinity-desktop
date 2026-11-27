@@ -9,23 +9,40 @@
   .item { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.4s ease; }
   .item.visible { opacity: 1; }
   .item img, .item video { max-width: 90%; max-height: 90%; object-fit: contain; }
+  #status { position: absolute; top: 12px; left: 12px; z-index: 10; padding: 6px 10px; border-radius: 8px; font-size: 13px; color: #fff; background: rgba(22, 163, 74, 0.85); opacity: 0; transition: opacity 0.4s ease; pointer-events: none; }
+  #status.show { opacity: 1; }
   .alert-text { color: #fff; font-size: 28px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); text-align: center; padding: 16px 24px; background: rgba(0, 0, 0, 0.35); border-radius: 12px; }
 </style>
 </head>
 <body>
 <div id="stage"></div>
+<div id="status"></div>
 <script>
 (function () {
     const params = new URLSearchParams(location.search);
     const screen = params.get('screen');
     const token = params.get('token');
     const stage = document.getElementById('stage');
+    const statusEl = document.getElementById('status');
 
     let ws = null;
+    let statusTimer = null;
+
+    // Brief on-screen confirmation that this page reached the app, so the
+    // streamer can tell "overlay connected, waiting for events" apart from
+    // "overlay link dead" (both are otherwise an identical blank page).
+    function flashStatus(text) {
+        statusEl.textContent = text;
+        statusEl.classList.add('show');
+        clearTimeout(statusTimer);
+        statusTimer = setTimeout(() => statusEl.classList.remove('show'), 3000);
+    }
 
     function connect() {
         const proto = location.protocol === 'https:' ? 'wss' : 'ws';
         ws = new WebSocket(`${proto}://${location.host}/ws?screen=${encodeURIComponent(screen)}&token=${encodeURIComponent(token)}`);
+
+        ws.addEventListener('open', () => flashStatus('✓ Overlay terhubung ke Sampoernafinity'));
 
         ws.addEventListener('message', (event) => {
             try {
@@ -38,6 +55,39 @@
 
         ws.addEventListener('close', () => setTimeout(connect, 3000));
         ws.addEventListener('error', () => ws.close());
+    }
+
+    function report(what, detail) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'report', what, detail }));
+        }
+    }
+
+    // Plays a sound and tells the app whether it actually worked. A plain
+    // browser tab blocks sound until the page is clicked once — in that case
+    // show a persistent hint (OBS / TikTok LIVE Studio never block it).
+    let soundUnlockShown = false;
+    function playWithReport(el, label, url) {
+        el.addEventListener('error', () => report(`${label}-error`, { url, code: el.error && el.error.code }), { once: true });
+        return el.play().then(
+            () => report(`${label}-playing`, { url }),
+            (err) => {
+                report(`${label}-blocked`, { url, reason: err && err.name });
+                if (err && err.name === 'NotAllowedError' && !soundUnlockShown) {
+                    soundUnlockShown = true;
+                    statusEl.textContent = '🔇 Suara diblokir browser — klik halaman ini sekali untuk mengaktifkan suara';
+                    statusEl.style.background = 'rgba(220, 38, 38, 0.9)';
+                    statusEl.classList.add('show');
+                    clearTimeout(statusTimer);
+                    document.addEventListener('click', () => {
+                        statusEl.classList.remove('show');
+                        statusEl.style.background = '';
+                        soundUnlockShown = false;
+                    }, { once: true });
+                }
+                throw err;
+            }
+        );
     }
 
     function sendDone(id) {
@@ -58,11 +108,19 @@
         if (msg.media) {
             const mediaEl = document.createElement(msg.media.mediaType === 'video' ? 'video' : 'img');
             mediaEl.src = msg.media.url;
-            if (msg.media.mediaType === 'video') {
-                mediaEl.autoplay = true;
-                mediaEl.volume = Math.min(1, Math.max(0, (msg.media.volume ?? 100) / 100));
-            }
             el.appendChild(mediaEl);
+            if (msg.media.mediaType === 'video') {
+                mediaEl.playsInline = true;
+                mediaEl.volume = Math.min(1, Math.max(0, (msg.media.volume ?? 100) / 100));
+                // Regular browsers block autoplay WITH sound until the user
+                // interacts with the page; fall back to muted playback so the
+                // video still shows instead of sitting on a blank first frame.
+                // (OBS browser sources allow sound autoplay.)
+                playWithReport(mediaEl, 'video', msg.media.url).catch(() => {
+                    mediaEl.muted = true;
+                    mediaEl.play().catch(() => {});
+                });
+            }
         }
 
         if (msg.alert) {
@@ -75,7 +133,7 @@
         if (msg.audio) {
             const audioEl = new Audio(msg.audio.url);
             audioEl.volume = Math.min(1, Math.max(0, (msg.audio.volume ?? 100) / 100));
-            audioEl.play().catch(() => {});
+            playWithReport(audioEl, 'audio', msg.audio.url).catch(() => {});
         }
 
         if (msg.tts && 'speechSynthesis' in window) {
@@ -84,7 +142,11 @@
             window.speechSynthesis.speak(utterance);
         }
 
-        requestAnimationFrame(() => el.classList.add('visible'));
+        // Not requestAnimationFrame: rAF never fires while the tab/source is
+        // hidden, which left items stuck at opacity 0. Forcing a reflow
+        // makes the opacity transition run reliably everywhere.
+        void el.offsetWidth;
+        el.classList.add('visible');
 
         setTimeout(() => {
             if (fade) el.classList.remove('visible');

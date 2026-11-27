@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Toast from '../../components/Toast.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
 const ROLE_KEYS = ['any', 'follower', 'friend', 'subscriber', 'moderator', 'team_level', 'top_gifter'];
@@ -22,7 +22,7 @@ export default function AccessFilterTab() {
     const [savingRoles, setSavingRoles] = useState(false);
     const [savingCommentType, setSavingCommentType] = useState(false);
     const [savingBadWords, setSavingBadWords] = useState(false);
-    const [toastMessage, setToastMessage] = useState(null);
+    const toast = useToast();
 
     useEffect(() => {
         window.api.tts.getSettings().then((next) => {
@@ -59,7 +59,7 @@ export default function AccessFilterTab() {
                 minTopGifterRank: Number(settings.minTopGifterRank) || 1,
             });
             setSettings((prev) => ({ ...prev, ...next }));
-            setToastMessage(t('tts.accessFilter.savedRolesToast'));
+            toast.success(t('tts.accessFilter.savedRolesToast'));
         } finally {
             setSavingRoles(false);
         }
@@ -73,7 +73,7 @@ export default function AccessFilterTab() {
                 commentKeyword: settings.commentKeyword,
             });
             setSettings((prev) => ({ ...prev, ...next }));
-            setToastMessage(t('tts.accessFilter.savedCommentTypeToast'));
+            toast.success(t('tts.accessFilter.savedCommentTypeToast'));
         } finally {
             setSavingCommentType(false);
         }
@@ -86,7 +86,7 @@ export default function AccessFilterTab() {
             const next = await window.api.tts.updateSettings({ badWords });
             setSettings((prev) => ({ ...prev, ...next }));
             setBadWordsText((next.badWords || []).join(' '));
-            setToastMessage(t('tts.accessFilter.savedBadWordsToast'));
+            toast.success(t('tts.accessFilter.savedBadWordsToast'));
         } finally {
             setSavingBadWords(false);
         }
@@ -216,8 +216,6 @@ export default function AccessFilterTab() {
                     {savingBadWords ? t('common.saving') : t('tts.accessFilter.saveWordsButton')}
                 </button>
             </div>
-
-            {toastMessage && <Toast onDismiss={() => setToastMessage(null)}>{toastMessage}</Toast>}
         </div>
     );
 }

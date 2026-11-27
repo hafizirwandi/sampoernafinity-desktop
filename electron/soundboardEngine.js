@@ -2,6 +2,7 @@
 // LIVE event (same audience/trigger shape as Aksi & Event) and/or a global
 // keyboard shortcut, so a sound can fire even when the app isn't focused.
 const { globalShortcut } = require('electron');
+const entitlements = require('./entitlements');
 const soundsStore = require('./soundsStore');
 const { matchesAudience, matchesTrigger } = require('./triggerMatcher');
 
@@ -51,7 +52,9 @@ function syncShortcuts() {
         if (!soundEntry.enabled || !soundEntry.keystroke) continue;
 
         try {
-            globalShortcut.register(soundEntry.keystroke, () => playSound(soundEntry));
+            globalShortcut.register(soundEntry.keystroke, () => {
+                if (entitlements.has(entitlements.FEATURES.SOUNDBOARD)) playSound(soundEntry);
+            });
         } catch {
             // An invalid/unsupported accelerator string for this OS — skip
             // it rather than letting one bad entry break the whole sync.
@@ -66,6 +69,7 @@ function start(deps) {
     engineDeps = deps;
 
     deps.tiktokConnection.onLiveEvent((liveEvent) => {
+        if (!entitlements.has(entitlements.FEATURES.SOUNDBOARD)) return;
         if (!soundsStore.getGlobalEnabled()) return;
 
         const user = liveEvent.user || {};

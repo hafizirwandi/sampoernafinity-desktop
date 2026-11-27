@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTiktokConnection } from '../hooks/useTiktokConnection.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import EulerKeyField from './EulerKeyField.jsx';
 
 export default function ConnectionPanel() {
     const { t } = useLanguage();
@@ -69,6 +70,8 @@ export default function ConnectionPanel() {
                         className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
                     />
                 </div>
+
+                <EulerKeyField disabled={connecting || connected} />
 
                 {!connected && (
                     <button
