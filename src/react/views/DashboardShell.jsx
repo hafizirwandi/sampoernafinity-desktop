@@ -18,6 +18,8 @@ import TtsPanel from '../panels/tts/TtsPanel.jsx';
 import PackagesPanel from '../panels/PackagesPanel.jsx';
 import TransactionsPanel from '../panels/TransactionsPanel.jsx';
 import SimulatorPanel from '../panels/SimulatorPanel.jsx';
+import GameIntegrationPanel from '../panels/games/GameIntegrationPanel.jsx';
+import SettingsPanel from '../panels/SettingsPanel.jsx';
 import { canAccessPanel } from '../lib/features.js';
 
 function panelTitles(t) {
@@ -33,6 +35,8 @@ function panelTitles(t) {
         tts: t('tts.panel.title'),
         connection: t('sidebar.navConnection'),
         simulator: t('simulator.title'),
+        games: t('games.title'),
+        settings: t('settings.title'),
     };
 }
 
@@ -66,6 +70,8 @@ export default function DashboardShell({ auth, theme }) {
     else if (visiblePanel === 'tts') panelContent = <TtsPanel />;
     else if (visiblePanel === 'connection') panelContent = <ConnectionPanel />;
     else if (visiblePanel === 'simulator') panelContent = <SimulatorPanel />;
+    else if (visiblePanel === 'games') panelContent = <GameIntegrationPanel />;
+    else if (visiblePanel === 'settings') panelContent = <SettingsPanel />;
     else panelContent = <PlaceholderPanel />;
 
     return (

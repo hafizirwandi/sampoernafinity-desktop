@@ -14,6 +14,8 @@ const chatEngine = require('./chatEngine');
 const subathonEngine = require('./subathonEngine');
 const giftAlertEngine = require('./giftAlertEngine');
 const votingEngine = require('./votingEngine');
+const gtaBridge = require('./gtaBridge');
+const fs = require('fs');
 const statsStore = require('./statsStore');
 const giftsStore = require('./giftsStore');
 const actionsStore = require('./actionsStore');
@@ -867,6 +869,40 @@ ipcMain.handle('overlay:remove-screen', (_event, id) => overlayStore.removeScree
 ipcMain.handle('minecraft:get-settings', () => minecraftStore.getSettings());
 ipcMain.handle('minecraft:save-settings', (_event, payload) => minecraftStore.saveSettings(payload));
 ipcMain.handle('minecraft:test-connection', () => minecraftStore.testConnection());
+ipcMain.handle('minecraft:run-command', (_event, command) => {
+    const line = String(command || '').trim().replace(/^\//, '');
+    if (!line) throw new Error('Tulis perintah dulu.');
+    return actionExecutor.runMinecraftLines([line]);
+});
+
+// --- GTA V integration -------------------------------------------------------
+
+ipcMain.handle('gta:status', () => ({ ...gtaBridge.status(), effects: Object.keys(gtaBridge.EFFECTS), serverRunning: overlayServer.isRunning() }));
+
+ipcMain.handle('gta:test', (_event, effect, params, note) => {
+    if (!gtaBridge.isConnected()) throw new Error('GTA V belum terhubung. Jalankan game dengan script Sampoernafinity.');
+    gtaBridge.enqueue(effect, params || {}, note || 'Tes dari Sampoernafinity');
+    return gtaBridge.status();
+});
+
+// Writes the companion script with this PC's overlay address + key baked in.
+ipcMain.handle('gta:save-mod', async () => {
+    const settings = overlayStore.getSettings();
+    if (!overlayServer.isRunning() || !settings.port) throw new Error('Server overlay belum aktif.');
+
+    const template = fs.readFileSync(path.join(__dirname, 'game-mods', 'SampoernafinityGTA.cs'), 'utf-8');
+    const script = template.replace('{{PORT}}', String(settings.port)).replace('{{TOKEN}}', settings.token);
+
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+        title: 'Simpan script GTA V',
+        defaultPath: 'SampoernafinityGTA.cs',
+        filters: [{ name: 'C# script', extensions: ['cs'] }],
+    });
+    if (canceled || !filePath) return { saved: false };
+
+    fs.writeFileSync(filePath, script, 'utf-8');
+    return { saved: true, filePath };
+});
 
 // --- Suara (sound notifications: TikTok-event trigger and/or global hotkey) --
 
@@ -925,6 +961,6 @@ ipcMain.handle('tts:test-google', async (_event, { text, lang }) => {
 // --- App updates --------------------------------------------------------
 
 ipcMain.handle('updater:get-state', () => updater.getState());
-ipcMain.handle('updater:check', () => updater.checkForUpdates());
+ipcMain.handle('updater:check', () => updater.checkNow());
 ipcMain.handle('updater:install', () => updater.install());
 ipcMain.handle('updater:open-download', () => updater.openDownloadPage());

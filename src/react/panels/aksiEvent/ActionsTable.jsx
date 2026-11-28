@@ -9,12 +9,12 @@ import {
     BellAlertIcon,
     LinkIcon,
     KeyIcon,
-    CubeIcon,
+    CubeIcon, RocketLaunchIcon,
 } from '@heroicons/react/24/outline';
 import RowIconButton from '../../components/RowIconButton.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
-export const BEHAVIOR_TYPE_KEYS = ['play_audio', 'tts', 'show_media', 'show_alert', 'webhook', 'keystroke', 'minecraft_command'];
+export const BEHAVIOR_TYPE_KEYS = ['play_audio', 'tts', 'show_media', 'show_alert', 'webhook', 'keystroke', 'minecraft_command', 'gta_effect'];
 
 export function behaviorLabel(t, type) {
     return t(`aksiEvent.behavior.${type}`);
@@ -28,6 +28,7 @@ const FEATURE_ICONS = [
     { type: 'webhook', Icon: LinkIcon },
     { type: 'keystroke', Icon: KeyIcon },
     { type: 'minecraft_command', Icon: CubeIcon },
+    { type: 'gta_effect', Icon: RocketLaunchIcon },
 ];
 
 export default function ActionsTable({ actions, screens, onEdit, onTest, onDuplicate, onRemove }) {

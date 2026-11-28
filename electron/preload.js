@@ -44,6 +44,11 @@ contextBridge.exposeInMainWorld('api', {
             return () => ipcRenderer.removeListener('goals:templates-changed', listener);
         },
     },
+    gta: {
+        status: () => ipcRenderer.invoke('gta:status'),
+        test: (effect, params, note) => ipcRenderer.invoke('gta:test', effect, params, note),
+        saveMod: () => ipcRenderer.invoke('gta:save-mod'),
+    },
     ttsOverlay: {
         info: () => ipcRenderer.invoke('tts:overlay-info'),
         test: () => ipcRenderer.invoke('tts:overlay-test'),
@@ -133,6 +138,7 @@ contextBridge.exposeInMainWorld('api', {
         getSettings: () => ipcRenderer.invoke('minecraft:get-settings'),
         saveSettings: (payload) => ipcRenderer.invoke('minecraft:save-settings', payload),
         testConnection: () => ipcRenderer.invoke('minecraft:test-connection'),
+        runCommand: (command) => ipcRenderer.invoke('minecraft:run-command', command),
     },
     soundboard: {
         list: () => ipcRenderer.invoke('soundboard:list'),

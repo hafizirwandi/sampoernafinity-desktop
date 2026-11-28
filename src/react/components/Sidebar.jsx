@@ -1,4 +1,4 @@
-import { BoltIcon, Squares2X2Icon, SpeakerWaveIcon, MicrophoneIcon, BeakerIcon } from '@heroicons/react/24/outline';
+import { BoltIcon, Squares2X2Icon, SpeakerWaveIcon, MicrophoneIcon, BeakerIcon, PuzzlePieceIcon, Cog6ToothIcon } from '@heroicons/react/24/outline';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { canAccessPanel } from '../lib/features.js';
 
@@ -58,6 +58,11 @@ function navSections(t) {
                     title: t('sidebar.navTts'),
                     icon: MicrophoneIcon,
                 },
+                {
+                    key: 'games',
+                    title: t('sidebar.navGames'),
+                    icon: PuzzlePieceIcon,
+                },
             ],
         },
         {
@@ -72,6 +77,11 @@ function navSections(t) {
                     key: 'simulator',
                     title: t('sidebar.navSimulator'),
                     icon: BeakerIcon,
+                },
+                {
+                    key: 'settings',
+                    title: t('sidebar.navSettings'),
+                    icon: Cog6ToothIcon,
                 },
             ],
         },

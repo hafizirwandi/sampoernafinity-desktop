@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import ActionsTable, { behaviorLabel } from './ActionsTable.jsx';
 import EventsTable from './EventsTable.jsx';
 import OverlaySettings from './OverlaySettings.jsx';
-import MinecraftSettings from './MinecraftSettings.jsx';
 import ActionModal from './ActionModal.jsx';
 import EventModal from './EventModal.jsx';
 import SimulateEventPanel from './SimulateEventPanel.jsx';
@@ -173,7 +172,6 @@ export default function AksiEventPanel() {
             {tab === 'overlay' && (
                 <div className="space-y-6">
                     <OverlaySettings />
-                    <MinecraftSettings />
                 </div>
             )}
 

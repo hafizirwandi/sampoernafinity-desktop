@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const minecraftStore = require('./minecraftStore');
+const gtaBridge = require('./gtaBridge');
 
 function renderTemplate(str, ctx) {
     return String(str || '').replace(/\{(\w+)\}/g, (match, key) => {
@@ -145,6 +146,12 @@ async function runNonOverlayBehavior(behavior, ctx) {
         case 'minecraft_command':
             await runMinecraftCommand(behavior, ctx);
             return {};
+        case 'gta_effect':
+            if (!gtaBridge.isConnected()) {
+                return { skipped: true, reason: 'GTA V belum terhubung — jalankan game dengan script Sampoernafinity.' };
+            }
+            gtaBridge.enqueue(behavior.effect, behavior.params || {}, renderTemplate(behavior.note || '', ctx));
+            return {};
         default:
             return { skipped: true, reason: `Tipe aksi tidak dikenal: ${behavior.type}` };
     }
@@ -236,4 +243,9 @@ async function run(action, rawContext, deps = {}) {
     return results;
 }
 
-module.exports = { run, renderTemplate, buildTemplateContext };
+// Console / test helper for the Game Integration page.
+async function runMinecraftLines(lines) {
+    await runMinecraftCommand({ lines }, {});
+}
+
+module.exports = { run, renderTemplate, buildTemplateContext, runMinecraftLines };

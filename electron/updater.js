@@ -31,10 +31,18 @@ let state = {
     required: false,
     minVersion: null,
     liveActive: false,
+    // Newest version the server advertises (/api/app/version) — known even
+    // in dev builds where electron-updater can't run.
+    serverLatestVersion: null,
+    updateAvailable: false,
+    lastCheckedAt: null,
+    nextCheckAt: null,
 };
 
 function setState(next) {
     state = { ...state, ...next };
+    const newest = state.latestVersion || state.serverLatestVersion;
+    state.updateAvailable = !!newest && compareVersions(newest, state.currentVersion) > 0;
     getWebContents()?.send('updater:state', state);
 }
 
@@ -73,6 +81,7 @@ async function checkMinimumVersion() {
 
         const body = await response.json();
         if (body.download_url) downloadPageUrl = body.download_url;
+        setState({ serverLatestVersion: body.latest_version || null, lastCheckedAt: Date.now() });
 
         if (body.min_version && compareVersions(app.getVersion(), body.min_version) < 0) {
             markRequired({ minVersion: body.min_version, downloadUrl: body.download_url });
@@ -111,7 +120,7 @@ function wireAutoUpdater() {
 
     autoUpdater.on('checking-for-update', () => setState({ status: 'checking', error: null }));
     autoUpdater.on('update-available', (info) => setState({ status: 'available', latestVersion: info.version, progress: 0 }));
-    autoUpdater.on('update-not-available', () => setState({ status: 'not-available' }));
+    autoUpdater.on('update-not-available', (info) => setState({ status: 'not-available', latestVersion: info?.version || state.latestVersion }));
     autoUpdater.on('download-progress', (p) => setState({ status: 'downloading', progress: Math.round(p.percent) }));
     autoUpdater.on('update-downloaded', (info) => setState({ status: 'downloaded', latestVersion: info.version, progress: 100 }));
     autoUpdater.on('error', (error) => setState({ status: 'error', error: error?.message || String(error) }));
@@ -122,6 +131,12 @@ function setLiveActive(active) {
 }
 
 function install() {
+    // Dev build or the updater failed: hand over to the installer download.
+    if (state.status === 'unsupported' || state.status === 'error') {
+        openDownloadPage();
+        return { ok: true, reason: 'download-page' };
+    }
+    if (['available', 'downloading'].includes(state.status)) return { ok: false, reason: 'downloading' };
     if (state.status !== 'downloaded') return { ok: false, reason: 'not-ready' };
     // A forced update wins over the live guard: the old build can't talk to
     // the API anymore anyway.
@@ -144,14 +159,30 @@ function start(options) {
 
     if (app.isPackaged) wireAutoUpdater();
 
-    const runChecks = () => {
-        checkMinimumVersion();
-        checkForUpdates();
-    };
-
     runChecks();
-    clearInterval(checkTimer);
-    checkTimer = setInterval(runChecks, CHECK_INTERVAL_MS);
+    scheduleNext();
 }
 
-module.exports = { start, getState, markRequired, setLiveActive, checkForUpdates, install, openDownloadPage };
+function runChecks() {
+    setState({ lastCheckedAt: Date.now() });
+    return Promise.all([checkMinimumVersion(), checkForUpdates()]);
+}
+
+// The automatic 4-hourly check and the manual "check now" share one clock:
+// checking manually restarts the countdown, and both push the same state.
+function scheduleNext() {
+    clearInterval(checkTimer);
+    checkTimer = setInterval(() => {
+        runChecks();
+        setState({ nextCheckAt: Date.now() + CHECK_INTERVAL_MS });
+    }, CHECK_INTERVAL_MS);
+    setState({ nextCheckAt: Date.now() + CHECK_INTERVAL_MS });
+}
+
+async function checkNow() {
+    await runChecks();
+    scheduleNext();
+    return state;
+}
+
+module.exports = { start, getState, markRequired, setLiveActive, checkForUpdates, checkNow, install, openDownloadPage };

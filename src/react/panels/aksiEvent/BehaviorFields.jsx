@@ -1,4 +1,5 @@
 import SoundSourcePicker from '../../components/SoundSourcePicker.jsx';
+import GtaEffectFields from '../games/GtaEffectFields.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
 export function FileOrUrlPicker({ value, onChange, kind, extraButton }) {
@@ -199,6 +200,8 @@ export default function BehaviorFields({ type, value, onChange }) {
             return <KeystrokeFields value={value} onChange={onChange} />;
         case 'minecraft_command':
             return <MinecraftFields value={value} onChange={onChange} />;
+        case 'gta_effect':
+            return <GtaEffectFields value={value} onChange={onChange} />;
         default:
             return null;
     }

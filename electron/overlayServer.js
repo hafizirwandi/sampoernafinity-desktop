@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const overlayStore = require('./overlayStore');
 const liveLog = require('./liveLog');
+const gtaBridge = require('./gtaBridge');
 
 const OVERLAY_PAGE_DIR = path.join(__dirname, 'overlay-page');
 const PREFERRED_PORT = 51820;
@@ -137,6 +138,19 @@ function handleRequest(req, res) {
 
     if (url.pathname === '/widget/giftalert.html') {
         serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'giftalert.html'));
+        return;
+    }
+
+    // GTA V companion script polls here for queued effects.
+    if (url.pathname === '/game/gta/poll') {
+        if (url.searchParams.get('token') !== overlayStore.getSettings().token) {
+            res.writeHead(403);
+            res.end('Forbidden');
+            return;
+        }
+        const body = gtaBridge.poll(url.searchParams.get('v'));
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(body);
         return;
     }
 

@@ -26,6 +26,8 @@ function defaultBehaviorConfig(type) {
             return { type, keys: '', holdMs: 0 };
         case 'minecraft_command':
             return { type, lines: [''] };
+        case 'gta_effect':
+            return { type, effect: 'spawn_vehicle', params: { model: 'adder' }, note: '{nickname} mengirim mobil!' };
         default:
             return { type };
     }
@@ -51,6 +53,9 @@ function validateBehavior(t, behavior) {
             return behavior.keys && behavior.keys.trim() ? null : t('aksiEvent.actionModal.validationKeystrokeKeys');
         case 'minecraft_command':
             return (behavior.lines || []).some((line) => line.trim()) ? null : t('aksiEvent.actionModal.validationMinecraftLines');
+        case 'gta_effect':
+            if (!behavior.effect) return t('games.gta.validationEffect');
+            return behavior.effect === 'spawn_vehicle' && !String(behavior.params?.model || '').trim() ? t('games.gta.validationVehicle') : null;
         default:
             return null;
     }
