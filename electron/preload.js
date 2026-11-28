@@ -44,6 +44,10 @@ contextBridge.exposeInMainWorld('api', {
             return () => ipcRenderer.removeListener('goals:templates-changed', listener);
         },
     },
+    ttsOverlay: {
+        info: () => ipcRenderer.invoke('tts:overlay-info'),
+        test: () => ipcRenderer.invoke('tts:overlay-test'),
+    },
     simulator: {
         emit: (payload) => ipcRenderer.invoke('simulator:emit', payload),
     },

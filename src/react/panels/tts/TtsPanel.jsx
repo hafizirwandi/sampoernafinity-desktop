@@ -2,6 +2,7 @@ import { useState } from 'react';
 import VoiceSettingsTab from './VoiceSettingsTab.jsx';
 import AccessFilterTab from './AccessFilterTab.jsx';
 import SpecialUsersTab from './SpecialUsersTab.jsx';
+import TtsOverlayTab from './TtsOverlayTab.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
 export default function TtsPanel() {
@@ -10,6 +11,7 @@ export default function TtsPanel() {
         { key: 'voice', label: t('tts.panel.tabVoice') },
         { key: 'access', label: t('tts.panel.tabAccess') },
         { key: 'users', label: t('tts.panel.tabUsers') },
+        { key: 'overlay', label: t('tts.panel.tabOverlay') },
     ];
     const [tab, setTab] = useState('voice');
 
@@ -40,6 +42,7 @@ export default function TtsPanel() {
             {tab === 'voice' && <VoiceSettingsTab />}
             {tab === 'access' && <AccessFilterTab />}
             {tab === 'users' && <SpecialUsersTab />}
+            {tab === 'overlay' && <TtsOverlayTab />}
         </div>
     );
 }

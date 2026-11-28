@@ -140,6 +140,23 @@ function handleRequest(req, res) {
         return;
     }
 
+    if (url.pathname === '/widget/tts.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'tts.html'));
+        return;
+    }
+
+    // Google TTS audio for the Overlay TTS page (short-lived cache files).
+    if (url.pathname.startsWith('/tts-audio/')) {
+        if (url.searchParams.get('token') !== overlayStore.getSettings().token) {
+            res.writeHead(403);
+            res.end('Forbidden');
+            return;
+        }
+        const fileName = path.basename(url.pathname.slice('/tts-audio/'.length));
+        serveFile(req, res, path.join(app.getPath('userData'), 'tts-cache', fileName));
+        return;
+    }
+
     if (url.pathname === '/widget/voting.html') {
         serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'voting.html'));
         return;
@@ -232,6 +249,13 @@ function toMediaUrl(filePath) {
     if (!settings.port) return null;
 
     return `http://127.0.0.1:${settings.port}/media/${encodeURIComponent(path.basename(filePath))}?token=${settings.token}`;
+}
+
+function toTtsUrl(filePath) {
+    if (!filePath) return null;
+    const settings = overlayStore.getSettings();
+    if (!settings.port) return null;
+    return `http://127.0.0.1:${settings.port}/tts-audio/${encodeURIComponent(path.basename(filePath))}?token=${settings.token}`;
 }
 
 function start() {
@@ -356,4 +380,4 @@ function isRunning() {
     return Boolean(server && server.listening);
 }
 
-module.exports = { start, stop, enqueue, isScreenConnected, onScreenStatus, toMediaUrl, isRunning, onWidgetConnect, broadcastWidget, widgetClientCount };
+module.exports = { start, stop, enqueue, isScreenConnected, onScreenStatus, toMediaUrl, toTtsUrl, isRunning, onWidgetConnect, broadcastWidget, widgetClientCount };

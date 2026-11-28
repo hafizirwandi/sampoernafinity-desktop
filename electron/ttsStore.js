@@ -24,6 +24,10 @@ const DEFAULT_SETTINGS = {
     commentKeyword: '!say',
     badWords: [],
     users: [],
+    // Play through the OBS "Overlay TTS" page when it's open (falls back to
+    // the app when no overlay is connected, so nothing is lost).
+    playThroughOverlay: true,
+    overlayShowCaption: true,
 };
 
 let data = null;

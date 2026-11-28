@@ -52,6 +52,8 @@ protocol.registerSchemesAsPrivileged([
     { scheme: 'gift-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
+const APP_ICON = path.join(__dirname, 'icons', 'icon.png');
+
 function toAssetUrl(filePath) {
     return filePath ? `gift-asset://local/${encodeURIComponent(filePath)}` : null;
 }
@@ -74,6 +76,8 @@ function createWindow() {
         minHeight: 600,
         backgroundColor: '#0c0d10',
         autoHideMenuBar: true,
+        // Same mark as the web logo (taskbar / window icon on Windows & Linux).
+        icon: APP_ICON,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -160,6 +164,10 @@ if (!gotLock) {
     app.whenReady().then(async () => {
         registerProtocol();
 
+        // Dev runs use the stock Electron bundle, so set the Dock icon
+        // explicitly; packaged builds get it from build/icon.icns.
+        if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(APP_ICON);
+
         protocol.handle('gift-asset', (request) => {
             const filePath = decodeURIComponent(request.url.replace('gift-asset://local/', ''));
             return net.fetch(pathToFileURL(filePath).toString());
@@ -211,6 +219,7 @@ if (!gotLock) {
             tiktokConnection,
             getWebContents: () => mainWindow?.webContents,
             toAssetUrl,
+            overlayServer,
         });
 
         createWindow();
@@ -800,6 +809,18 @@ ipcMain.handle('subathon:control', (_event, action, seconds) => {
     } else throw new Error('Aksi timer tidak dikenal.');
     return widgetSnapshot('subathon');
 });
+
+// --- Overlay TTS ---------------------------------------------------------------
+
+ipcMain.handle('tts:overlay-info', () => {
+    const settings = overlayStore.getSettings();
+    return {
+        url: overlayServer.isRunning() && settings.port ? `http://127.0.0.1:${settings.port}/widget/tts.html?widget=tts&token=${settings.token}` : null,
+        connected: overlayServer.widgetClientCount('tts'),
+    };
+});
+
+ipcMain.handle('tts:overlay-test', () => ttsEngine.testOverlay());
 
 ipcMain.handle('voting:control', (_event, action) => {
     if (action === 'start') votingEngine.startRound();

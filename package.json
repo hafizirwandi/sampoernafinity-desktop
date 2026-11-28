@@ -39,7 +39,8 @@
       "dist/**/*"
     ],
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "win": {
       "target": [
@@ -49,19 +50,26 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
     },
     "publish": [
       {
         "provider": "generic",
         "url": "https://sampoernafinity.com/downloads/desktop"
       }
-    ]
+    ],
+    "icon": "build/icon.png",
+    "mac": {
+      "icon": "build/icon.icns"
+    }
   },
   "allowScripts": {
     "electron@33.4.11": true,

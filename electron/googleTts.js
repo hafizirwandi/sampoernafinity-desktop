@@ -94,4 +94,4 @@ async function synthesizeToFiles(text, lang) {
     return filePaths;
 }
 
-module.exports = { buildUrls, splitIntoChunks, synthesizeToFiles };
+module.exports = { buildUrls, splitIntoChunks, synthesizeToFiles, cacheDir };

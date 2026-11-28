@@ -29,7 +29,13 @@ export function useAuth() {
             setOauthMessage('');
 
             if (!result.ok) {
-                setOauthError(result.error === 'account_disabled' ? t('login.oauthDisabled') : t('login.oauthFailed'));
+                setOauthError(
+                    result.error === 'account_blocked'
+                        ? t('login.oauthBlocked')
+                        : result.error === 'account_disabled'
+                          ? t('login.oauthDisabled')
+                          : t('login.oauthFailed'),
+                );
                 return;
             }
 

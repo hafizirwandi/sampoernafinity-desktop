@@ -77,8 +77,33 @@ function renderTemplate(template, ctx) {
 
 let started = false;
 
-// deps: { tiktokConnection, getWebContents, toAssetUrl }
+const OVERLAY_WIDGET = 'tts';
+let engineDeps = null;
+
+// Synthesises with Google TTS and hands the overlay page public URLs
+// (served by the overlay server from the TTS cache, token-protected).
+async function speakOnOverlay(text, { nickname, comment, volume, lang, showCaption }) {
+    const filePaths = await googleTts.synthesizeToFiles(text, lang);
+    const urls = filePaths.map((p) => engineDeps.overlayServer.toTtsUrl(p)).filter(Boolean);
+    if (!urls.length) throw new Error('Server overlay belum aktif.');
+    engineDeps.overlayServer.broadcastWidget(OVERLAY_WIDGET, () => ({ type: 'speak', id: Date.now(), urls, text, nickname, comment, volume, showCaption }));
+}
+
+function overlayConnected() {
+    return (engineDeps?.overlayServer?.widgetClientCount(OVERLAY_WIDGET) || 0) > 0;
+}
+
+// "Tes" button in the app: speak a sample line through the overlay.
+async function testOverlay() {
+    if (!overlayConnected()) throw new Error('Overlay TTS belum dibuka di OBS / browser.');
+    const settings = ttsStore.getSettings();
+    const text = renderTemplate(settings.template, { comment: 'Halo! Ini tes suara lewat overlay.', username: 'tester', nickname: 'Tester' });
+    await speakOnOverlay(text, { nickname: 'Tester', comment: 'Halo! Ini tes suara lewat overlay.', volume: Math.min(1, Math.max(0, (settings.volume ?? 100) / 100)), lang: settings.googleLang, showCaption: settings.overlayShowCaption !== false });
+}
+
+// deps: { tiktokConnection, getWebContents, toAssetUrl, overlayServer }
 function start(deps) {
+    engineDeps = deps;
     if (started) return;
     started = true;
 
@@ -108,6 +133,17 @@ function start(deps) {
         });
 
         const volume = Math.min(1, Math.max(0, (settings.volume ?? 100) / 100));
+
+        // OBS route: when the Overlay TTS page is open, play there (Google
+        // audio — OBS's browser has no OS voices) so it lands in the stream mix.
+        if (settings.playThroughOverlay && deps.overlayServer?.widgetClientCount(OVERLAY_WIDGET) > 0) {
+            try {
+                await speakOnOverlay(text, { nickname: user.nickname || user.uniqueId, comment: spoken, volume, lang: settings.googleLang, showCaption: settings.overlayShowCaption !== false });
+                return;
+            } catch (error) {
+                console.error('ttsEngine overlay error, falling back to app:', error);
+            }
+        }
 
         // "Google" source has no speed/pitch or per-user voice control of
         // its own — translate_tts only takes a language code — so
@@ -148,4 +184,4 @@ function start(deps) {
     });
 }
 
-module.exports = { start };
+module.exports = { start, testOverlay, overlayConnected };
