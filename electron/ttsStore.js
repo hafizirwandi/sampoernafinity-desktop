@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS = {
     // the app when no overlay is connected, so nothing is lost).
     playThroughOverlay: true,
     overlayShowCaption: true,
+    // Caption theme on the OBS overlay (overlay template catalog, widget "tts").
+    overlayStyleKey: 'tts-01',
 };
 
 let data = null;

@@ -5,6 +5,7 @@
 // only "which installed voice object to actually use" to the renderer,
 // which is the only place that can enumerate them).
 const ttsStore = require('./ttsStore');
+const overlayTemplates = require('./overlayTemplates');
 const entitlements = require('./entitlements');
 const googleTts = require('./googleTts');
 
@@ -80,22 +81,53 @@ let started = false;
 const OVERLAY_WIDGET = 'tts';
 let engineDeps = null;
 
+// Caption theme for the overlay. A Pro theme without a subscription is
+// locked: the overlay shows a lock notice and audio stays in the app.
+function overlayStyle() {
+    return ttsStore.getSettings().overlayStyleKey || 'tts-01';
+}
+
+function isStyleLocked(styleKey = overlayStyle()) {
+    return !overlayTemplates.isUnlocked(OVERLAY_WIDGET, styleKey);
+}
+
+function statePayload({ previewStyle = null } = {}) {
+    const style = previewStyle || overlayStyle();
+    return {
+        type: 'state',
+        style,
+        locked: !previewStyle && isStyleLocked(style),
+        watermark: previewStyle ? isStyleLocked(previewStyle) : false,
+        preview: !!previewStyle,
+    };
+}
+
+function broadcastState() {
+    engineDeps?.overlayServer?.broadcastWidget(OVERLAY_WIDGET, (client) => statePayload({ previewStyle: client.previewStyle }));
+}
+
 // Synthesises with Google TTS and hands the overlay page public URLs
 // (served by the overlay server from the TTS cache, token-protected).
 async function speakOnOverlay(text, { nickname, comment, volume, lang, showCaption }) {
     const filePaths = await googleTts.synthesizeToFiles(text, lang);
     const urls = filePaths.map((p) => engineDeps.overlayServer.toTtsUrl(p)).filter(Boolean);
     if (!urls.length) throw new Error('Server overlay belum aktif.');
-    engineDeps.overlayServer.broadcastWidget(OVERLAY_WIDGET, () => ({ type: 'speak', id: Date.now(), urls, text, nickname, comment, volume, showCaption }));
+    // Previews (the style picker in the app) only loop a silent sample.
+    engineDeps.overlayServer.broadcastWidget(OVERLAY_WIDGET, (client) => (client.previewStyle ? { type: 'noop' } : { type: 'speak', id: Date.now(), urls, text, nickname, comment, volume, showCaption }));
 }
 
 function overlayConnected() {
     return (engineDeps?.overlayServer?.widgetClientCount(OVERLAY_WIDGET) || 0) > 0;
 }
 
+function overlayUsable() {
+    return overlayConnected() && !isStyleLocked();
+}
+
 // "Tes" button in the app: speak a sample line through the overlay.
 async function testOverlay() {
     if (!overlayConnected()) throw new Error('Overlay TTS belum dibuka di OBS / browser.');
+    if (isStyleLocked()) throw new Error('Tema teks yang dipakai adalah tema Pro. Langganan dulu atau pilih tema gratis.');
     const settings = ttsStore.getSettings();
     const text = renderTemplate(settings.template, { comment: 'Halo! Ini tes suara lewat overlay.', username: 'tester', nickname: 'Tester' });
     await speakOnOverlay(text, { nickname: 'Tester', comment: 'Halo! Ini tes suara lewat overlay.', volume: Math.min(1, Math.max(0, (settings.volume ?? 100) / 100)), lang: settings.googleLang, showCaption: settings.overlayShowCaption !== false });
@@ -104,6 +136,7 @@ async function testOverlay() {
 // deps: { tiktokConnection, getWebContents, toAssetUrl, overlayServer }
 function start(deps) {
     engineDeps = deps;
+    deps.overlayServer?.onWidgetConnect(OVERLAY_WIDGET, (client) => statePayload({ previewStyle: client.previewStyle }));
     if (started) return;
     started = true;
 
@@ -136,7 +169,7 @@ function start(deps) {
 
         // OBS route: when the Overlay TTS page is open, play there (Google
         // audio — OBS's browser has no OS voices) so it lands in the stream mix.
-        if (settings.playThroughOverlay && deps.overlayServer?.widgetClientCount(OVERLAY_WIDGET) > 0) {
+        if (settings.playThroughOverlay && overlayUsable()) {
             try {
                 await speakOnOverlay(text, { nickname: user.nickname || user.uniqueId, comment: spoken, volume, lang: settings.googleLang, showCaption: settings.overlayShowCaption !== false });
                 return;
@@ -184,4 +217,4 @@ function start(deps) {
     });
 }
 
-module.exports = { start, testOverlay, overlayConnected };
+module.exports = { start, testOverlay, overlayConnected, isStyleLocked, overlayStyle, broadcastState };

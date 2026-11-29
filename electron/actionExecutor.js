@@ -42,6 +42,9 @@ function escapePowerShellSingleQuoted(value) {
 // against injection at the OS process-argument boundary, not inside the
 // PowerShell script itself.
 function runKeystroke(keys, holdMs) {
+    if (process.platform !== 'win32') {
+        return Promise.reject(new Error('Aksi tombol keyboard saat ini hanya tersedia di Windows.'));
+    }
     return new Promise((resolve, reject) => {
         const safeKeys = escapePowerShellSingleQuoted(keys);
         const lines = ['Add-Type -AssemblyName System.Windows.Forms', `[System.Windows.Forms.SendKeys]::SendWait('${safeKeys}')`];

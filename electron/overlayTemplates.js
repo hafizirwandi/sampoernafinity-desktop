@@ -13,6 +13,7 @@ const FALLBACK = {
         { widget: 'goal-like', key: 'like-01', name: 'Classic Bar', description: null, is_free: true, unlocked: true },
         { widget: 'goal-share', key: 'share-01', name: 'Rocket Launch', description: null, is_free: true, unlocked: true },
         { widget: 'goal-follow', key: 'follow-01', name: 'Avatar Row', description: null, is_free: true, unlocked: true },
+        { widget: 'tts', key: 'tts-01', name: 'Classic Card', description: null, is_free: true, unlocked: true },
     ],
 };
 

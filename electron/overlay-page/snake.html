@@ -1,0 +1,357 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Ular Makan Buah</title>
+<style>
+  :root { --ink: #fff; --dim: rgba(255,255,255,.7); --gold: #facc15; --red: #e11d48; --green: #22c55e; --green-2: #15803d; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #07130c; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; border-radius: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* All HUD sizes use the board's width (--u = 1% of it) so the overlay looks the same at any OBS size. */
+  .hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 3) calc(var(--u) * 3) 0; }
+  .stat { flex: 1; padding: calc(var(--u) * 1.6) calc(var(--u) * 2); border-radius: calc(var(--u) * 2.6); background: rgba(0,0,0,.45); backdrop-filter: blur(6px); text-align: center; }
+  .stat small { display: block; font-size: calc(var(--u) * 2.6); font-weight: 700; letter-spacing: .08em; color: var(--dim); text-transform: uppercase; }
+  .stat b { display: block; font-size: calc(var(--u) * 6); font-weight: 900; line-height: 1.1; }
+  .stat.best b { color: var(--gold); }
+  .badges { position: absolute; left: 0; right: 0; top: calc(var(--u) * 20); display: flex; justify-content: center; gap: calc(var(--u) * 1.6); pointer-events: none; }
+  .badge { padding: calc(var(--u) * .8) calc(var(--u) * 2.4); border-radius: 999px; font-size: calc(var(--u) * 3); font-weight: 800; background: rgba(0,0,0,.5); }
+  .badge.shield { background: rgba(56,189,248,.85); color: #082f49; }
+  .badge.fast { background: rgba(250,204,21,.9); color: #422006; }
+  .badge.slow { background: rgba(167,139,250,.9); color: #2e1065; }
+  .badge.steer { background: rgba(225,29,72,.9); }
+
+  .feed { position: absolute; left: calc(var(--u) * 3); right: calc(var(--u) * 3); bottom: calc(var(--u) * 14); display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); align-items: flex-start; }
+  .item { max-width: 100%; padding: calc(var(--u) * 1.2) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 2.4); background: rgba(0,0,0,.55); font-size: calc(var(--u) * 3.3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: pop .35s ease-out; }
+  .item.record { background: rgba(250,204,21,.92); color: #422006; }
+  .item.over { background: rgba(225,29,72,.9); }
+  @keyframes pop { from { transform: translateX(-20%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .help { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 3.5); text-align: center; font-size: calc(var(--u) * 3.3); font-weight: 700; color: var(--dim); text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  .help b { color: #fff; background: rgba(255,255,255,.16); padding: 0 calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1); }
+
+  .panel { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
+  .panel.show { display: flex; }
+  .card { width: 78%; padding: calc(var(--u) * 6) calc(var(--u) * 5); border-radius: calc(var(--u) * 5); background: rgba(10,10,12,.88); border: 2px solid rgba(255,255,255,.12); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .card h1 { margin: 0; font-size: calc(var(--u) * 11); font-weight: 900; letter-spacing: .02em; }
+  .card .why { margin-top: calc(var(--u) * 1.5); font-size: calc(var(--u) * 3.6); color: var(--dim); }
+  .card .score { margin-top: calc(var(--u) * 4); font-size: calc(var(--u) * 14); font-weight: 900; line-height: 1; }
+  .card .score small { display: block; font-size: calc(var(--u) * 3); font-weight: 700; color: var(--dim); letter-spacing: .1em; }
+  .card .rec { display: inline-block; margin-top: calc(var(--u) * 3); padding: calc(var(--u) * 1) calc(var(--u) * 3); border-radius: 999px; background: var(--gold); color: #422006; font-weight: 900; font-size: calc(var(--u) * 3.6); }
+  .card ol { margin: calc(var(--u) * 4) 0 0; padding: 0; list-style: none; text-align: left; }
+  .card li { display: flex; justify-content: space-between; gap: calc(var(--u) * 2); padding: calc(var(--u) * 1.2) 0; font-size: calc(var(--u) * 3.6); font-weight: 700; border-top: 1px solid rgba(255,255,255,.08); }
+  .card li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .feeders-title { margin-top: calc(var(--u) * 4); font-size: calc(var(--u) * 2.8); font-weight: 800; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+  .card .next { margin-top: calc(var(--u) * 4); font-size: calc(var(--u) * 3.4); color: var(--dim); }
+  .card.paused h1 { font-size: calc(var(--u) * 8); }
+
+  .banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: calc(var(--u) * 10); font-weight: 900; color: var(--gold); text-shadow: 0 4px 0 #78350f, 0 10px 30px rgba(0,0,0,.6); opacity: 0; pointer-events: none; }
+  .banner.go { animation: banner 2.4s ease-out; }
+  @keyframes banner { 0% { opacity: 0; transform: scale(.5); } 15% { opacity: 1; transform: scale(1.1); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20%); } }
+
+  .wm { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 16); font-size: calc(var(--u) * 2.6); font-weight: 800; padding: calc(var(--u) * .6) calc(var(--u) * 2); border-radius: 999px; background: rgba(225,29,72,.85); display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="board"></canvas>
+  <div class="hud">
+    <div class="stat"><small>Skor</small><b class="num" id="score">0</b></div>
+    <div class="stat"><small>Panjang</small><b class="num" id="length">3</b></div>
+    <div class="stat best"><small>Rekor</small><b class="num" id="best">0</b></div>
+  </div>
+  <div class="badges" id="badges"></div>
+  <div class="wm" id="wm">PREVIEW</div>
+  <div class="feed" id="feed"></div>
+  <div class="help" id="help">Ketik <b>atas</b> <b>bawah</b> <b>kiri</b> <b>kanan</b> untuk mengendalikan ular</div>
+  <div class="banner" id="banner">REKOR BARU!</div>
+  <div class="panel" id="panel"><div class="card" id="card"></div></div>
+</div>
+
+<script>
+(() => {
+    const params = new URLSearchParams(location.search);
+    const token = params.get('token');
+    const preview = params.get('preview');
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (preview) $('wm').style.display = 'block';
+
+    let state = null;
+    let prevSnake = null;
+    let stateAt = 0;
+    let stepMs = 160;
+    let cell = 10;
+    let lastNewRecord = false;
+    let lastFeedKey = '';
+    let lastAteAt = 0;
+    let eatPulse = 0;
+
+    function layout() {
+        const cols = state?.cols || 18;
+        const rows = state?.rows || 32;
+        // Fit a 9:16 board inside whatever size OBS gives us.
+        cell = Math.max(4, Math.floor(Math.min(innerWidth / cols, innerHeight / rows)));
+        const w = cell * cols;
+        const h = cell * rows;
+        stage.style.width = w + 'px';
+        stage.style.height = h + 'px';
+        stage.style.setProperty('--u', (w / 100) + 'px');
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    addEventListener('resize', layout);
+    layout();
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function drawBackground(cols, rows) {
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                ctx.fillStyle = (x + y) % 2 ? '#0d2416' : '#0f2a1a';
+                ctx.fillRect(x * cell, y * cell, cell, cell);
+            }
+        }
+    }
+
+    function drawFruit(f, t) {
+        const cx = f.x * cell + cell / 2;
+        const cy = f.y * cell + cell / 2;
+        const bob = Math.sin(t / 260 + f.x + f.y) * cell * 0.05;
+        if (f.type === 'golden') {
+            ctx.save();
+            ctx.shadowColor = 'rgba(250,204,21,.9)';
+            ctx.shadowBlur = cell * 0.8;
+            ctx.fillStyle = '#facc15';
+            star(cx, cy + bob, cell * 0.46, cell * 0.2);
+            ctx.restore();
+            return;
+        }
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, cy + bob + cell * 0.04, cell * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.beginPath();
+        ctx.arc(cx - cell * 0.12, cy + bob - cell * 0.06, cell * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.ellipse(cx + cell * 0.1, cy + bob - cell * 0.34, cell * 0.14, cell * 0.07, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function star(cx, cy, outer, inner) {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const r = i % 2 ? inner : outer;
+            const a = -Math.PI / 2 + (i * Math.PI) / 5;
+            ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Segment positions eased between the previous and current tick.
+    function segments(progress) {
+        const cur = state.snake;
+        if (!prevSnake) return cur;
+        return cur.map((s, i) => {
+            const p = prevSnake[Math.min(i, prevSnake.length - 1)];
+            if (!p || Math.abs(p.x - s.x) + Math.abs(p.y - s.y) > 1) return s; // wrapped or teleported
+            return { x: p.x + (s.x - p.x) * progress, y: p.y + (s.y - p.y) * progress };
+        });
+    }
+
+    function drawSnake(t) {
+        const progress = state.status === 'running' ? Math.min(1, (performance.now() - stateAt) / stepMs) : 1;
+        const segs = segments(progress);
+        const shield = state.shield > 0;
+        const n = segs.length;
+
+        if (shield) {
+            ctx.save();
+            ctx.shadowColor = 'rgba(56,189,248,.95)';
+            ctx.shadowBlur = cell * 0.9;
+        }
+        // One continuous body through the segment centres (split where it wraps).
+        const c = (s) => [s.x * cell + cell / 2, s.y * cell + cell / 2];
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const [width, color] of [[0.8, '#15803d'], [0.6, '#22c55e']]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = cell * width;
+            ctx.beginPath();
+            segs.forEach((s, i) => {
+                const [x, y] = c(s);
+                const jump = i > 0 && Math.abs(segs[i - 1].x - s.x) + Math.abs(segs[i - 1].y - s.y) > 1.01;
+                if (i === 0 || jump) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            if (n === 1) ctx.lineTo(c(segs[0])[0] + 0.01, c(segs[0])[1]);
+            ctx.stroke();
+        }
+        // Scale pattern dots.
+        ctx.fillStyle = 'rgba(21,128,61,.85)';
+        for (let i = 2; i < n; i += 2) {
+            const [x, y] = c(segs[i]);
+            ctx.beginPath();
+            ctx.arc(x, y, cell * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Head.
+        const [hx, hy] = c(segs[0]);
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(hx, hy, cell * 0.46, 0, Math.PI * 2);
+        ctx.fill();
+        if (shield) ctx.restore();
+
+        // Head: eyes looking where it's going (+ a little gulp when eating).
+        const h = segs[0];
+        const dir = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[state.dir] || [0, -1];
+        const cx = h.x * cell + cell / 2;
+        const cy = h.y * cell + cell / 2;
+        const gulp = eatPulse > 0 ? 1 + eatPulse * 0.25 : 1;
+        const side = [-dir[1], dir[0]];
+        for (const sgn of [-1, 1]) {
+            const ex = cx + side[0] * sgn * cell * 0.2 + dir[0] * cell * 0.12;
+            const ey = cy + side[1] * sgn * cell * 0.2 + dir[1] * cell * 0.12;
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(ex, ey, cell * 0.13 * gulp, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = state.status === 'gameover' ? '#e11d48' : '#052e16';
+            ctx.beginPath();
+            ctx.arc(ex + dir[0] * cell * 0.04, ey + dir[1] * cell * 0.04, cell * 0.065, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Tongue flick.
+        if (state.status === 'running' && Math.sin(t / 180) > 0.6) {
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = Math.max(1, cell * 0.06);
+            ctx.beginPath();
+            ctx.moveTo(cx + dir[0] * cell * 0.4, cy + dir[1] * cell * 0.4);
+            ctx.lineTo(cx + dir[0] * cell * 0.62, cy + dir[1] * cell * 0.62);
+            ctx.stroke();
+        }
+    }
+
+    function frame(t) {
+        const cols = state?.cols || 18;
+        const rows = state?.rows || 32;
+        ctx.clearRect(0, 0, cols * cell, rows * cell);
+        drawBackground(cols, rows);
+        if (state) {
+            for (const f of state.fruits) drawFruit(f, t);
+            drawSnake(t);
+        }
+        eatPulse = Math.max(0, eatPulse - 0.06);
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    function renderHud() {
+        $('score').textContent = state.score.toLocaleString('id-ID');
+        $('length').textContent = state.length;
+        $('best').textContent = state.highScore.toLocaleString('id-ID');
+
+        const badges = [];
+        if (state.shield > 0) badges.push(`<span class="badge shield">🛡️ Perisai ${state.shield}s</span>`);
+        if (state.speedState === 'fast') badges.push('<span class="badge fast">⚡ Ngebut</span>');
+        if (state.speedState === 'slow') badges.push('<span class="badge slow">🐢 Pelan</span>');
+        if (state.steering) badges.push(`<span class="badge steer">🎮 ${esc(state.steering)}</span>`);
+        $('badges').innerHTML = badges.join('');
+        $('help').style.display = state.chatControl ? '' : 'none';
+
+        const feedKey = state.feed.map((f) => f.id).join('|');
+        if (feedKey !== lastFeedKey) {
+            lastFeedKey = feedKey;
+            $('feed').innerHTML = state.feed.slice(-4).map((f) => `<div class="item ${esc(f.kind)}">${esc(f.text)}</div>`).join('');
+        }
+
+        if (state.newRecord && !lastNewRecord) {
+            const b = $('banner');
+            b.classList.remove('go');
+            void b.offsetWidth;
+            b.classList.add('go');
+        }
+        lastNewRecord = state.newRecord;
+
+        const panel = $('panel');
+        const card = $('card');
+        if (state.status === 'gameover') {
+            const feeders = state.topFeeders.length
+                ? `<div class="feeders-title">Penyumbang buah</div><ol>${state.topFeeders.map((f, i) => `<li><span>${['🥇', '🥈', '🥉'][i]} ${esc(f.name)}</span><span class="num">${f.points}</span></li>`).join('')}</ol>`
+                : '';
+            card.className = 'card';
+            card.innerHTML = `<h1>GAME OVER</h1><div class="why">Ular ${esc(state.reason || '')}</div>
+                <div class="score num"><small>SKOR</small>${state.score.toLocaleString('id-ID')}</div>
+                ${state.newRecord ? '<div class="rec">🏆 REKOR BARU</div>' : ''}
+                ${feeders}
+                ${state.restartIn !== null ? `<div class="next">Main lagi dalam ${state.restartIn} detik…</div>` : ''}`;
+            panel.classList.add('show');
+        } else if (state.status === 'paused') {
+            card.className = 'card paused';
+            card.innerHTML = '<h1>🐍 Ular Makan Buah</h1><div class="why">Game dijeda — tunggu sebentar ya!</div>';
+            panel.classList.add('show');
+        } else {
+            panel.classList.remove('show');
+        }
+    }
+
+    function onState(msg) {
+        const resized = !state || state.cols !== msg.cols || state.rows !== msg.rows;
+        const now = performance.now();
+        if (state && state.status === 'running' && msg.status === 'running') {
+            // Track the real tick length so the easing matches the game speed.
+            stepMs = Math.min(400, Math.max(40, now - stateAt));
+        }
+        prevSnake = state?.snake || null;
+        state = msg;
+        stateAt = now;
+        if (msg.ateAt && msg.ateAt !== lastAteAt) {
+            if (lastAteAt) eatPulse = 1;
+            lastAteAt = msg.ateAt;
+        }
+        if (resized) layout();
+        renderHud();
+    }
+
+    function connect() {
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const query = new URLSearchParams({ widget: 'minigame-snake', token: token || '' });
+        if (preview) query.set('preview', preview);
+        const ws = new WebSocket(`${proto}://${location.host}/ws?${query}`);
+        ws.addEventListener('message', (event) => {
+            try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'state') onState(msg);
+            } catch {
+                // Ignore malformed messages.
+            }
+        });
+        ws.addEventListener('close', () => setTimeout(connect, 3000));
+        ws.addEventListener('error', () => ws.close());
+    }
+
+    connect();
+})();
+</script>
+</body>
+</html>

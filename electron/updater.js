@@ -15,6 +15,18 @@ const { autoUpdater } = require('electron-updater');
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
+// macOS builds are ad-hoc signed (no Apple Developer ID), and Squirrel.Mac
+// refuses to swap in an update that isn't signed by the same identity. So on
+// macOS we still detect new versions, but "update" opens the right .dmg
+// download (Intel / Apple Silicon) instead of installing in the background.
+const MANUAL_INSTALL = process.platform === 'darwin';
+
+function downloadPath() {
+    if (process.platform === 'darwin') return `/download/macos/${process.arch === 'arm64' ? 'apple' : 'intel'}`;
+    if (process.platform === 'linux') return '/download/linux';
+    return '/download/windows';
+}
+
 let getWebContents = () => null;
 let apiBaseUrl = '';
 let feedUrl = '';
@@ -23,6 +35,8 @@ let checkTimer = null;
 
 let state = {
     currentVersion: app.getVersion(),
+    // macOS: updates are downloaded by the user (see MANUAL_INSTALL).
+    manualInstall: MANUAL_INSTALL,
     // idle | checking | available | downloading | downloaded | not-available | error | unsupported
     status: 'idle',
     latestVersion: null,
@@ -114,8 +128,8 @@ async function checkForUpdates() {
 
 function wireAutoUpdater() {
     autoUpdater.logger = console;
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.autoDownload = !MANUAL_INSTALL;
+    autoUpdater.autoInstallOnAppQuit = !MANUAL_INSTALL;
     autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl });
 
     autoUpdater.on('checking-for-update', () => setState({ status: 'checking', error: null }));
@@ -132,7 +146,7 @@ function setLiveActive(active) {
 
 function install() {
     // Dev build or the updater failed: hand over to the installer download.
-    if (state.status === 'unsupported' || state.status === 'error') {
+    if (state.status === 'unsupported' || state.status === 'error' || MANUAL_INSTALL) {
         openDownloadPage();
         return { ok: true, reason: 'download-page' };
     }
@@ -142,7 +156,7 @@ function install() {
     // the API anymore anyway.
     if (state.liveActive && !state.required) return { ok: false, reason: 'live' };
 
-    // Silent NSIS install, then relaunch the app.
+    // Silent install (NSIS / AppImage), then relaunch the app.
     setImmediate(() => autoUpdater.quitAndInstall(true, true));
     return { ok: true };
 }
@@ -155,7 +169,7 @@ function start(options) {
     getWebContents = options.getWebContents;
     apiBaseUrl = options.apiBaseUrl.replace(/\/+$/, '');
     feedUrl = options.feedUrl || `${apiBaseUrl}/downloads/desktop`;
-    downloadPageUrl = `${apiBaseUrl}/download/windows`;
+    downloadPageUrl = `${apiBaseUrl}${downloadPath()}`;
 
     if (app.isPackaged) wireAutoUpdater();
 

@@ -52,9 +52,19 @@ contextBridge.exposeInMainWorld('api', {
     ttsOverlay: {
         info: () => ipcRenderer.invoke('tts:overlay-info'),
         test: () => ipcRenderer.invoke('tts:overlay-test'),
+        previewUrl: (styleKey) => ipcRenderer.invoke('tts:overlay-preview-url', styleKey),
+        setStyle: (styleKey) => ipcRenderer.invoke('tts:overlay-set-style', styleKey),
     },
     simulator: {
         emit: (payload) => ipcRenderer.invoke('simulator:emit', payload),
+    },
+    minigame: {
+        snake: {
+            get: () => ipcRenderer.invoke('minigame:snake:get'),
+            control: (action) => ipcRenderer.invoke('minigame:snake:control', action),
+            test: (effect, amount) => ipcRenderer.invoke('minigame:snake:test', effect, amount),
+            update: (patch) => ipcRenderer.invoke('minigame:snake:update', patch),
+        },
     },
     widgets: {
         get: (widget) => ipcRenderer.invoke('widgets:get', widget),

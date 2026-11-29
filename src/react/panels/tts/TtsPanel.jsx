@@ -5,7 +5,7 @@ import SpecialUsersTab from './SpecialUsersTab.jsx';
 import TtsOverlayTab from './TtsOverlayTab.jsx';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 
-export default function TtsPanel() {
+export default function TtsPanel({ onNavigate }) {
     const { t } = useLanguage();
     const TABS = [
         { key: 'voice', label: t('tts.panel.tabVoice') },
@@ -42,7 +42,7 @@ export default function TtsPanel() {
             {tab === 'voice' && <VoiceSettingsTab />}
             {tab === 'access' && <AccessFilterTab />}
             {tab === 'users' && <SpecialUsersTab />}
-            {tab === 'overlay' && <TtsOverlayTab />}
+            {tab === 'overlay' && <TtsOverlayTab onNavigate={onNavigate} />}
         </div>
     );
 }

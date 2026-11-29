@@ -19,6 +19,7 @@ import PackagesPanel from '../panels/PackagesPanel.jsx';
 import TransactionsPanel from '../panels/TransactionsPanel.jsx';
 import SimulatorPanel from '../panels/SimulatorPanel.jsx';
 import GameIntegrationPanel from '../panels/games/GameIntegrationPanel.jsx';
+import GameMiniPanel from '../panels/minigame/GameMiniPanel.jsx';
 import SettingsPanel from '../panels/SettingsPanel.jsx';
 import { canAccessPanel } from '../lib/features.js';
 
@@ -36,6 +37,7 @@ function panelTitles(t) {
         connection: t('sidebar.navConnection'),
         simulator: t('simulator.title'),
         games: t('games.title'),
+        minigame: t('minigame.title'),
         settings: t('settings.title'),
     };
 }
@@ -67,10 +69,11 @@ export default function DashboardShell({ auth, theme }) {
     else if (visiblePanel === 'aksi-event') panelContent = <AksiEventPanel />;
     else if (visiblePanel === 'overlay') panelContent = <OverlayWidgetsPanel user={auth.user} onNavigate={handleNavigate} />;
     else if (visiblePanel === 'soundboard') panelContent = <SoundboardPanel />;
-    else if (visiblePanel === 'tts') panelContent = <TtsPanel />;
+    else if (visiblePanel === 'tts') panelContent = <TtsPanel onNavigate={handleNavigate} />;
     else if (visiblePanel === 'connection') panelContent = <ConnectionPanel />;
     else if (visiblePanel === 'simulator') panelContent = <SimulatorPanel />;
     else if (visiblePanel === 'games') panelContent = <GameIntegrationPanel />;
+    else if (visiblePanel === 'minigame') panelContent = <GameMiniPanel user={auth.user} />;
     else if (visiblePanel === 'settings') panelContent = <SettingsPanel />;
     else panelContent = <PlaceholderPanel />;
 

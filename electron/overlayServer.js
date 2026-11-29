@@ -176,6 +176,11 @@ function handleRequest(req, res) {
         return;
     }
 
+    if (url.pathname === '/widget/snake.html') {
+        serveFile(req, res, path.join(OVERLAY_PAGE_DIR, 'snake.html'));
+        return;
+    }
+
     if (url.pathname.startsWith('/media/')) {
         const settings = overlayStore.getSettings();
         if (url.searchParams.get('token') !== settings.token) {

@@ -194,4 +194,10 @@ function getStats({ days = 30 } = {}) {
     return { totals, chart, topGifters, topGifts, topSharers, lastFollowers, history };
 }
 
-module.exports = { startSession, endSession, recordGift, recordFollow, recordShare, getStats, flush };
+// Raw sessions for syncing to the server (web Analytics).
+function getSessionsSince(days = 60) {
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    return load().sessions.filter((s) => new Date(s.startedAt).getTime() >= cutoff);
+}
+
+module.exports = { startSession, endSession, recordGift, recordFollow, recordShare, getStats, getSessionsSince, flush };

@@ -66,7 +66,8 @@ function UpdateCard() {
 
     let updateLabel = t('settings.update.updateNow');
     let updateDisabled = false;
-    if (state.status === 'downloaded') updateLabel = t('settings.update.restartInstall');
+    if (state.manualInstall) updateLabel = t('settings.update.downloadInstaller');
+    else if (state.status === 'downloaded') updateLabel = t('settings.update.restartInstall');
     else if (state.status === 'downloading' || state.status === 'available') {
         updateLabel = t('settings.update.downloading', { n: state.progress || 0 });
         updateDisabled = true;
@@ -124,7 +125,9 @@ function UpdateCard() {
                     {state.updateAvailable
                         ? state.status === 'downloaded'
                             ? t('settings.update.statusReady', { version: newest })
-                            : dev
+                            : state.manualInstall
+                              ? t('settings.update.statusManualAvailable', { version: newest })
+                              : dev
                               ? t('settings.update.statusDevAvailable', { version: newest })
                               : t('settings.update.statusAvailable', { version: newest })
                         : state.status === 'error' && !dev
@@ -135,7 +138,7 @@ function UpdateCard() {
                 </span>
             </div>
 
-            {(state.status === 'downloading' || state.status === 'available') && (
+            {!state.manualInstall && (state.status === 'downloading' || state.status === 'available') && (
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-alt">
                     <div className="h-full rounded-full bg-primary-600 transition-all" style={{ width: `${state.progress || 0}%` }} />
                 </div>

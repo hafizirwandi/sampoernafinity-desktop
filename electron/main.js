@@ -14,7 +14,9 @@ const chatEngine = require('./chatEngine');
 const subathonEngine = require('./subathonEngine');
 const giftAlertEngine = require('./giftAlertEngine');
 const votingEngine = require('./votingEngine');
+const snakeGame = require('./snakeGame');
 const gtaBridge = require('./gtaBridge');
+const liveStatsSync = require('./liveStatsSync');
 const fs = require('fs');
 const statsStore = require('./statsStore');
 const giftsStore = require('./giftsStore');
@@ -105,6 +107,8 @@ tiktokConnection.onStateChange((state) => {
     mainWindow?.webContents.send('tiktok:status', state);
     updater.setLiveActive(state.status === 'connected');
     // Goals are per stream: start counting from zero on each new LIVE connection.
+    // A live just ended → push its final numbers for web Analytics.
+    if (lastTiktokStatus === 'connected' && state.status !== 'connected') setTimeout(() => liveStatsSync.syncNow(), 1500);
     if (state.status === 'connected' && lastTiktokStatus !== 'connected') {
         goalEngine.resetAll();
         leaderboardEngine.resetAll();
@@ -212,10 +216,24 @@ if (!gotLock) {
         });
 
         leaderboardEngine.start({ tiktokConnection, overlayServer });
+
+        // Mirror LIVE stats to the server for the web member Analytics page.
+        liveStatsSync.start((payload) => apiFetch('/api/live-sessions/sync', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) }));
         chatEngine.start({ tiktokConnection, overlayServer });
         subathonEngine.start({ tiktokConnection, overlayServer });
         giftAlertEngine.start({ tiktokConnection, overlayServer });
         votingEngine.start({ tiktokConnection, overlayServer });
+        snakeGame.start({
+            tiktokConnection,
+            overlayServer,
+            // Game over / new record actions are an Aksi & Event feature.
+            runAction: (actionId, context) => {
+                if (!entitlements.has(entitlements.FEATURES.AKSI_EVENT)) {
+                    throw new Error('Aksi game butuh paket dengan fitur Aksi & Event.');
+                }
+                return runActionById(actionId, context);
+            },
+        });
 
         ttsEngine.start({
             tiktokConnection,
@@ -299,6 +317,8 @@ ipcMain.handle('auth:login', async (_event, { email, password }) => {
     saveToken(data.token);
     entitlements.setFromUser(data.user);
     refreshOverlayTemplates();
+    liveStatsSync.reset();
+    liveStatsSync.syncNow();
 
     return data.user;
 });
@@ -318,6 +338,7 @@ ipcMain.handle('auth:session', async () => {
 
         entitlements.setFromUser(data.user);
         refreshOverlayTemplates();
+        liveStatsSync.syncNow();
         return data.user;
     } catch (error) {
         // Outdated build, not a bad token — keep the user signed in so they
@@ -331,6 +352,7 @@ ipcMain.handle('auth:logout', async () => {
     const token = loadToken();
     clearToken();
     entitlements.clear();
+    liveStatsSync.reset();
     overlayTemplates.reset();
     refreshAllWidgets();
     await tiktokConnection.disconnect();
@@ -722,6 +744,7 @@ function refreshAllWidgets() {
     subathonEngine.broadcast();
     giftAlertEngine.broadcastState();
     votingEngine.broadcast();
+    ttsEngine.broadcastState();
 }
 
 function assertWidget(widget) {
@@ -814,12 +837,34 @@ ipcMain.handle('subathon:control', (_event, action, seconds) => {
 
 // --- Overlay TTS ---------------------------------------------------------------
 
-ipcMain.handle('tts:overlay-info', () => {
+function ttsOverlayUrl(previewStyle) {
     const settings = overlayStore.getSettings();
+    if (!overlayServer.isRunning() || !settings.port) return null;
+    const params = new URLSearchParams({ widget: 'tts', token: settings.token });
+    if (previewStyle) params.set('preview', previewStyle);
+    return `http://127.0.0.1:${settings.port}/widget/tts.html?${params}`;
+}
+
+ipcMain.handle('tts:overlay-info', () => {
+    const locked = ttsEngine.isStyleLocked();
     return {
-        url: overlayServer.isRunning() && settings.port ? `http://127.0.0.1:${settings.port}/widget/tts.html?widget=tts&token=${settings.token}` : null,
+        // No link while the chosen caption theme is an unpaid Pro theme.
+        url: locked ? null : ttsOverlayUrl(),
         connected: overlayServer.widgetClientCount('tts'),
+        activeStyle: ttsEngine.overlayStyle(),
+        activeLocked: locked,
+        templates: overlayTemplates.list('tts'),
+        hasPro: overlayTemplates.hasPro(),
     };
+});
+
+ipcMain.handle('tts:overlay-preview-url', (_event, styleKey) => ttsOverlayUrl(styleKey));
+
+ipcMain.handle('tts:overlay-set-style', (_event, styleKey) => {
+    if (!overlayTemplates.isUnlocked('tts', styleKey)) throw new Error('Tema ini khusus Pro. Langganan dulu untuk memakainya.');
+    ttsStore.updateSettings({ overlayStyleKey: String(styleKey) });
+    ttsEngine.broadcastState();
+    return true;
 });
 
 ipcMain.handle('tts:overlay-test', () => ttsEngine.testOverlay());
@@ -831,6 +876,25 @@ ipcMain.handle('voting:control', (_event, action) => {
     else throw new Error('Aksi voting tidak dikenal.');
     return widgetSnapshot('voting');
 });
+
+// --- Game Mini: Ular Makan Buah -------------------------------------------
+
+function snakeUrl(preview) {
+    const settings = overlayStore.getSettings();
+    if (!overlayServer.isRunning() || !settings.port) return null;
+    const params = new URLSearchParams({ token: settings.token });
+    if (preview) params.set('preview', '1');
+    return `http://127.0.0.1:${settings.port}/widget/snake.html?${params}`;
+}
+
+function snakeInfo(snap = snakeGame.snapshot()) {
+    return { ...snap, url: snakeUrl(false), previewUrl: snakeUrl(true), obsConnected: overlayServer.widgetClientCount(snakeGame.WIDGET) };
+}
+
+ipcMain.handle('minigame:snake:get', () => snakeInfo());
+ipcMain.handle('minigame:snake:control', (_event, action) => snakeInfo(snakeGame.control(action)));
+ipcMain.handle('minigame:snake:test', (_event, effect, amount) => snakeInfo(snakeGame.test(effect, amount)));
+ipcMain.handle('minigame:snake:update', (_event, patch) => snakeInfo(snakeGame.updateConfig(patch)));
 
 ipcMain.handle('widgets:preview-url', (_event, widget, styleKey) => {
     assertWidget(widget);
